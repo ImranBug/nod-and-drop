@@ -44,6 +44,10 @@ No framework and no bundler. Some comments mention planning notes (`research/`, 
 
 An AI adviser is off by default and nothing is ever sent to it. To try it, put `OPENAI_API_KEY=...` in a file called `.env` and start with `ASTRA=1 npm start`. You pay for those calls.
 
+## Licence
+
+The code is under the [MIT licence](LICENSE). The music samples and the MediaPipe files are not: see below.
+
 ## Credits
 
 - The 15-second samples in `public/samples/` are excerpts of records under Creative Commons licences, several of them non-commercial. Artist, licence and source are in `public/samples/samples.json`. They keep their own licences.
