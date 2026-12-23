@@ -1,0 +1,187 @@
+{
+ "start": {
+  "any": [
+   "All yours. Let's get a little lost.",
+   "First beat, plenty of room to play.",
+   "We're on. Let's see where this goes."
+  ],
+  "house": [
+   "A little swing to get us acquainted."
+  ],
+  "techno": [
+   "Engines on. Nice and steady."
+  ],
+  "melodic": [
+   "Let's open with a little colour."
+  ]
+ },
+ "UP": {
+  "any": [
+   "Right there. I'll keep that going.",
+   "Ah, we're onto something. More of that.",
+   "Got it. Staying in this pocket."
+  ],
+  "house": [
+   "That bounce stays on the menu."
+  ],
+  "techno": [
+   "Keeping the pressure right there."
+  ],
+  "psy": [
+   "Keeping that rolling bass."
+  ]
+ },
+ "NEXT": {
+  "any": [
+   "Nice. Let's try the door next to it.",
+   "Keeping the good bit, moving along.",
+   "Same neighbourhood, different front door."
+  ],
+  "house": [
+   "Let's give that groove a little company."
+  ],
+  "melodic": [
+   "Keeping the feeling, turning the page."
+  ]
+ },
+ "DOWN": {
+  "any": [
+   "Not quite. I'll ease us somewhere else shortly.",
+   "Fair enough. A change is brewing.",
+   "Got the hint. Give me a few beats."
+  ],
+  "techno": [
+   "I'll change that in a moment."
+  ],
+  "psy": [
+   "Taking a different tunnel shortly."
+  ]
+ },
+ "SKIP": {
+  "any": [
+   "Straight out. Let's change course.",
+   "There it goes. Time for something different.",
+   "That one's done. We're changing lanes."
+  ],
+  "house": [
+   "Bouncing that one out. Fresh start."
+  ],
+  "techno": [
+   "Cut the motor. Next machine."
+  ]
+ },
+ "HARDER": {
+  "any": [
+   "More power. Coming up.",
+   "All right, let's push it.",
+   "Harder it is."
+  ]
+ },
+ "CALMER": {
+  "any": [
+   "Taking it down a little.",
+   "Easy now. Something softer next.",
+   "Let's breathe for a while."
+  ]
+ },
+ "last": {
+  "any": [
+   "One more, and it's a good one to end on.",
+   "Last record. Thanks for listening.",
+   "Let's finish on something calm."
+  ]
+ },
+ "mix": {
+  "any": [
+   "New one's in. Settle back.",
+   "Fresh record, same night.",
+   "And we're over the border."
+  ],
+  "house": [
+   "One groove handed the keys to another."
+  ],
+  "techno": [
+   "New machinery on the floor."
+  ],
+  "melodic": [
+   "New colours on the wall."
+  ],
+  "trance": [
+   "New horizon. We're in."
+  ]
+ },
+ "drop": {
+  "any": [
+   "There's the kick. Good to have it back.",
+   "And the floor's back under us.",
+   "That first thump back always gets me."
+  ],
+  "house": [
+   "There's the bounce, right back in business."
+  ],
+  "techno": [
+   "Pistons firing again. Lovely."
+  ],
+  "trance": [
+   "Back down to earth with a proper thump."
+  ],
+  "psy": [
+   "Kick's back. Off we go."
+  ]
+ },
+ "beat": {
+  "any": [
+   "You and that beat go back a while now.",
+   "We've been on that beat for a while.",
+   "That rhythm's got a good hold on the room."
+  ],
+  "house": [
+   "That swing's been doing its thing for a while."
+  ],
+  "techno": [
+   "Locked to the pulse, steady as clockwork."
+  ],
+  "psy": [
+   "That rolling bass has quite the grip."
+  ]
+ },
+ "absorbed": {
+  "any": [
+   "I'll let the music do the talking.",
+   "There's a whole world tucked inside this bit.",
+   "No rush. We can stay here a while."
+  ],
+  "melodic": [
+   "That little melody leaves plenty of room to wander."
+  ],
+  "trance": [
+   "Somewhere between floating and flying right now."
+  ],
+  "psy": [
+   "Plenty to explore between those beats."
+  ]
+ },
+ "brain": {
+  "any": [
+   "Caught a little cue and made my move.",
+   "Something clicked, so I nudged the music along.",
+   "Took a hint from the moment. My call."
+  ],
+  "house": [
+   "Felt the room shift. Gave the groove a nudge."
+  ],
+  "techno": [
+   "Picked up a signal. Tweaked the pressure."
+  ]
+ },
+ "pivot": {
+  "any": [
+   "Well, that was a very short connecting flight.",
+   "New postcode, right on the one.",
+   "Who needs a bridge when you can jump?",
+   "That was a sharp turn.",
+   "One beat later, entirely different planet.",
+   "Yes, I did just put those two together."
+  ]
+ }
+}

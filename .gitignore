@@ -1,0 +1,14 @@
+node_modules/
+.env
+*.env
+.DS_Store
+# what the app stores about its listener
+sessions/
+brain/
+ledger.jsonl
+feedback.jsonl
+data/
+library/
+# built site, and your own music
+site/
+crate/*

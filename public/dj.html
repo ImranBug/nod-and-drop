@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI DJ</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+<script type="module" blocking="render" src="/dj-setup.js"></script><script type="module" src="/dj.js"></script>
+</head>
+<body data-view="home">
+<canvas id="viz" aria-hidden="true" hidden></canvas>
+<canvas id="boothViz" aria-hidden="true"></canvas>
+
+<main id="home">
+  <section id="hero" aria-label="Play">
+    <h1>AI DJ</h1>
+    <p id="heroName" class="big"></p>
+    <p class="lead">Mixed live, real records first. Tell it what you like and it follows.</p>
+    <button id="start" class="play"><span class="disc"><i class="ico play-i"></i></span> <b id="startSays">Play</b></button>
+    <button id="editDJ" hidden>Edit this DJ</button>
+    <p id="homeMsg" role="alert"></p>
+    <fieldset id="stylePick" class="chips"><legend class="unseen">Style</legend>
+      <label><input type="radio" name="style" value="psy"><span>Psytrance</span></label>
+      <label><input type="radio" name="style" value="techno"><span>Techno</span></label>
+      <label><input type="radio" name="style" value="house"><span>House</span></label>
+      <label><input type="radio" name="style" value="melodic"><span>Melodic</span></label>
+      <label><input type="radio" name="style" value="trance"><span>Trance</span></label>
+      <label><input type="radio" name="style" value="mix" checked><span>Everything</span></label>
+    </fieldset>
+    <fieldset id="lookPick" class="chips" hidden><legend class="unseen">The General DJ is</legend>
+      <label><input type="radio" name="look" value="woman"><span>A woman</span></label>
+      <label><input type="radio" name="look" value="man"><span>A man</span></label>
+      <label><input type="radio" name="look" value="random" checked><span>Either</span></label>
+    </fieldset>
+  </section>
+  <fieldset id="djPick"><legend class="unseen">Your DJ</legend>
+    <label><input type="radio" name="dj" value="general" checked><span><b>General DJ</b><small>any style</small></span></label>
+  </fieldset>
+  <div id="below">
+    <section id="rateHome" class="rate" hidden></section>
+    <section id="setup" aria-labelledby="setupHead">
+      <h2 id="setupHead" tabindex="-1">New here? Tell it what you like</h2>
+      <p class="soft">Optional. Press one to hear 15 seconds, then mark it up or down.</p>
+      <ul id="samples"></ul>
+      <p id="setupSays" role="status"></p>
+    </section>
+    <div id="options">
+      <section aria-labelledby="optHead"><h2 id="optHead">How it plays</h2>
+        <label class="row opt"><span>Keep it steady<small>Long, calm mixes while you work</small></span><input type="checkbox" role="switch" id="working"></label>
+        <label class="row opt"><span>Use my camera<small>The DJ sees you move, and your thumb up or down</small></span><input type="checkbox" role="switch" id="camWant"></label>
+        <label class="row opt" id="camOffRow" hidden><span>Camera off while steady<small>It comes back when you turn steady off</small></span><input type="checkbox" role="switch" id="camOff" checked></label>
+        <div class="row opt" id="hearRow"><span>Find your style<small>Hear 15 seconds of each</small></span><button id="setupBtn">Hear the styles</button></div>
+      </section>
+      <section id="tasteHome" class="taste" aria-label="Your taste"></section>
+      <section id="earlier" hidden><h2>Earlier sets</h2><ul id="sessions"></ul></section>
+    </div>
+    <footer class="soft"><p>The DJs are invented characters. You can make your own.</p><p><a href="https://github.com/ImranBug/ai-dj" rel="noopener">Code on GitHub</a></p></footer>
+  </div>
+</main>
+
+<main id="set" aria-label="Now playing">
+  <header>
+    <button id="homeBtn" aria-label="Back to the DJs" title="Back to the DJs"><i class="ico back-i"></i></button>
+    <div id="playing">
+      <p id="who"></p>
+      <p id="track" role="status"></p>
+      <p id="next" hidden><span id="nextSays"></span> <b id="nextWhat"></b> <span id="nextWhen"></span></p>
+    </div>
+    <span id="workChip" hidden title="Long, calm mixes at one level. Any key turns it off for a minute.">Steady</span>
+    <span id="cam" hidden><i></i>Camera on</span>
+    <button id="fullBtn" aria-label="Full screen" aria-keyshortcuts="F" title="Full screen (F)"><i class="ico full-i"></i></button>
+  </header>
+  <p id="toast" role="status"></p>
+  <div id="note" hidden><p id="noteSays" role="status"></p><button id="noteBtn"></button></div>
+  <div class="keys" role="group" aria-label="Steer the music">
+    <button id="up" aria-keyshortcuts="ArrowUp"><kbd aria-hidden="true">↑</kbd>More like this</button>
+    <button id="nextBtn" aria-keyshortcuts="ArrowRight"><kbd aria-hidden="true">→</kbd>Next</button>
+    <button id="down" aria-keyshortcuts="ArrowDown ArrowLeft"><kbd aria-hidden="true">↓</kbd>Not this</button>
+    <button id="calmer" aria-keyshortcuts="-"><kbd aria-hidden="true">−</kbd>Calmer</button>
+    <button id="harder" aria-keyshortcuts="+"><kbd aria-hidden="true">+</kbd>Harder</button>
+    <button id="pauseBtn" aria-keyshortcuts="P" title="Key: P"><i class="ico pause-i"></i><span>Pause</span></button>
+    <button id="moreBtn" aria-expanded="false" aria-controls="panel">More</button>
+  </div>
+  <aside id="panel" hidden aria-labelledby="panelHead">
+    <div class="head"><h2 id="panelHead" tabindex="-1">More</h2><button id="panelClose" aria-label="Close" aria-keyshortcuts="Escape"><i class="ico close-i"></i></button></div>
+    <p id="said" aria-live="polite"></p>
+    <div class="grid">
+      <button id="viewBtn" aria-keyshortcuts="V"></button>
+      <button id="skip" aria-keyshortcuts="Space">Skip now <kbd>space</kbd></button>
+    </div>
+    <details name="panel" id="taste"><summary>Your taste <kbd>T</kbd></summary><div id="tasteBox" class="taste"></div><ol id="hyps"></ol></details>
+    <details name="panel" id="camPanel"><summary>Camera <kbd>C</kbd></summary>
+      <button id="camBtn">Turn the camera on</button>
+      <p id="camState" role="status" class="soft"></p>
+      <div id="camLive" hidden>
+        <canvas id="camFull" width="768" height="432" role="img" aria-label="The camera picture, with the points it follows"></canvas>
+        <div id="whoSeen" role="group" aria-label="People in view"></div>
+        <div class="zoom"><canvas id="zEyes" width="264" height="104" role="img" aria-label="Eyes, close up"></canvas><canvas id="zMouth" width="120" height="104" role="img" aria-label="Mouth, close up"></canvas></div>
+        <div id="reads"></div>
+        <p id="lastRead"></p>
+      </div>
+      <p class="soft">Thumb up: more like this. Thumb down: not this. Rock horns: love it. Hands in the air: into it. Only numbers are kept, on this device. No picture is saved or sent.</p>
+    </details>
+    <details name="panel" id="desk"><summary>DJ desk <kbd>D</kbd></summary>
+      <label class="row"><input type="checkbox" id="auto" checked> Let the DJ drive</label>
+      <button id="lookBtn" hidden></button>
+      <div class="grid"><button data-dj="blend">Mix now</button><button data-dj="short">Quick mix</button><button data-dj="cut">Echo out</button><button data-dj="extend">Play on longer</button></div>
+      <label>Mix into <select id="drift"></select></label>
+      <label>Filter <input type="range" id="filter" min="-1" max="1" step="0.01" value="0"></label>
+      <label>Low <input type="range" class="eq" data-i="0" min="-24" max="6" step="1" value="0"></label>
+      <label>Mid <input type="range" class="eq" data-i="1" min="-24" max="6" step="1" value="0"></label>
+      <label>High <input type="range" class="eq" data-i="2" min="-24" max="6" step="1" value="0"></label>
+      <p id="meter" class="soft"></p>
+    </details>
+    <section aria-labelledby="finishHead"><h3 id="finishHead">Finish</h3>
+      <div class="grid"><button id="lastBtn">One last record</button><button id="stopBtn">Stop now</button></div>
+    </section>
+  </aside>
+  <video id="video" muted playsinline hidden></video>
+</main>
+
+<main id="result">
+  <section id="end" aria-label="The set is over">
+    <h1 id="endHead" class="big" tabindex="-1"></h1>
+    <p id="endSays" class="lead"></p>
+    <div class="actions"><button id="again" class="play"><span class="disc"><i class="ico play-i"></i></span> <b>Play another set</b></button><button id="back">Back</button></div>
+    <section id="vibe" aria-labelledby="vibeHead"><h2 id="vibeHead">How was it? <small>1 is flat, 5 is wonderful</small></h2>
+      <div id="marks"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><span id="vibeSays" role="status"></span></div>
+    </section>
+    <section id="read" aria-label="What Astra wrote" hidden></section>
+    <section id="rateResult" class="rate" hidden></section>
+  </section>
+</main>
+
+<dialog id="consent" aria-labelledby="consentHead"><h2 id="consentHead">Use the camera?</h2>
+  <p>It reads the faces and hands of everybody in view, up to 4 people, so ask the others first. Only numbers are kept, on this device. No picture or video is recorded or sent.</p>
+  <form method="dialog"><button value="no">Not now</button><button value="yes" class="primary">Use the camera</button></form>
+</dialog>
+<dialog id="maker" aria-labelledby="makerHead"><h2 id="makerHead">Create your DJ</h2>
+  <label id="nameRow">Name <input type="text" id="myName" maxlength="24" autocomplete="off" placeholder="My DJ"></label>
+  <details name="maker" open><summary>How they play</summary><div id="myPlay"></div></details>
+  <details name="maker"><summary>How they look</summary><div id="myLook"></div></details>
+  <details name="maker"><summary>Their songs</summary><div>
+    <p class="soft">Add music you own or may use. The files stay in this browser and are not sent anywhere. Dance music with a steady beat mixes best.</p>
+    <label class="files"><input type="file" id="songFiles" multiple accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"><span>Add songs</span></label>
+    <p id="songSays" role="status"></p><ul id="mySongs"></ul>
+    <label class="row" id="onlyRow" hidden><input type="checkbox" id="myOnly"> Play only my songs</label><p class="soft" id="onlySays"></p>
+  </div></details>
+  <div class="actions"><button id="makerDelete" class="danger">Delete</button><button id="makerNo">Cancel</button><button id="makerSave" class="primary">Save</button></div>
+</dialog>
+<dialog id="confirmDJ" aria-labelledby="djGoneHead"><h2 id="djGoneHead">Delete this DJ?</h2><p>The DJ and the songs you added to it are removed from this browser for good. Your own music files stay where they are.</p>
+  <form method="dialog"><button value="no">Keep it</button><button value="yes" class="danger">Delete</button></form></dialog>
+<dialog id="confirmDelete" aria-labelledby="deleteHead"><h2 id="deleteHead">Delete this set?</h2><p>Its key presses, record list and any face numbers are removed from this device for good, and so are the eye pictures of an old eye lab session. What the DJ learned from it stays.</p>
+  <form method="dialog"><button value="no">Keep it</button><button value="yes" class="danger">Delete</button></form></dialog>
+<dialog id="confirmForget" aria-labelledby="forgetHead"><h2 id="forgetHead">Forget me?</h2><p>This deletes for good what the DJ learned about you in every set: your taste, thumbs, answers, ratings kept in this browser, when records last played, and what it learned from your face. Saved sets stay until you delete them under Earlier sets, and so do the DJs you made and their songs. Ratings you gave also stay in feedback.jsonl in the project's folder.</p>
+  <form method="dialog"><button value="no">Keep it</button><button value="yes" class="danger">Forget me</button></form></dialog>
+</body></html>

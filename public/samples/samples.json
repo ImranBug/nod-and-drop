@@ -1,0 +1,198 @@
+[
+ {
+  "key": "deephouse",
+  "name": "Deep house",
+  "words": "Warm, relaxed, easy groove",
+  "id": "Sven Tasnadi - La Gomera",
+  "title": "La Gomera",
+  "artist": "Sven Tasnadi",
+  "licence": "CC BY-NC-SA 2.5",
+  "page": "https://archive.org/details/1bit_022",
+  "genre": "Deep house",
+  "sub": "deep-house",
+  "bpm": 120,
+  "lanes": {
+   "house": "core",
+   "melodic": "edge"
+  }
+ },
+ {
+  "key": "afro",
+  "name": "Afro house",
+  "words": "Hand drums, sunny, rhythmic",
+  "id": "baobab-night",
+  "title": "Baobab Night",
+  "artist": null,
+  "licence": null,
+  "page": null,
+  "genre": "Afro house",
+  "sub": "afro-house",
+  "bpm": 122,
+  "lanes": {
+   "house": "edge"
+  }
+ },
+ {
+  "key": "techhouse",
+  "name": "Tech house",
+  "words": "Bouncy bass, dry drums",
+  "id": "AFM - Kerfuffle (Gabriel G Remix)",
+  "title": "Kerfuffle (Gabriel G Remix)",
+  "artist": "AFM",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://archive.org/details/MNF033_AFM--Sometimes_EP",
+  "genre": "Tech house",
+  "sub": "tech-house",
+  "bpm": 129,
+  "lanes": {
+   "house": "core"
+  }
+ },
+ {
+  "key": "melodic",
+  "name": "Melodic techno",
+  "words": "Moody chords and melodies",
+  "id": "Luis M - Amplitude",
+  "title": "Amplitude",
+  "artist": "Luis M",
+  "licence": "CC BY-NC-SA 4.0",
+  "page": "https://ektoplazm.com/free-music/melting-waves",
+  "genre": "Melodic techno",
+  "sub": "rolling-melodic",
+  "bpm": 125,
+  "lanes": {
+   "melodic": "core",
+   "house": "edge"
+  }
+ },
+ {
+  "key": "hypnotic",
+  "name": "Hypnotic techno",
+  "words": "Dark loops that slowly shift",
+  "id": "Yildun Theory - I'm Parkër",
+  "title": "I'm Parkër",
+  "artist": "Yildun Theory",
+  "licence": "CC BY-NC 3.0",
+  "page": "https://ektoplazm.com/free-music/barong-garuda",
+  "genre": "Deep techno",
+  "sub": "hypnotic",
+  "bpm": 125,
+  "lanes": {
+   "techno": "edge"
+  }
+ },
+ {
+  "key": "dub",
+  "name": "Dub techno",
+  "words": "Soft, echoing, spacious",
+  "id": "Archaic Revival - Dynamo",
+  "title": "Dynamo",
+  "artist": "Archaic Revival",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://archive.org/details/MNF034_Archaic_Revival--Trayectoria_Sin_Final_EP",
+  "genre": "Dub techno",
+  "sub": "dub-techno",
+  "bpm": 126,
+  "lanes": {
+   "techno": "edge"
+  }
+ },
+ {
+  "key": "acid",
+  "name": "Acid techno",
+  "words": "A squelching, rubbery synth",
+  "id": "acid-rain",
+  "title": "Acid Rain",
+  "artist": null,
+  "licence": null,
+  "page": null,
+  "genre": "Acid techno",
+  "sub": "acid",
+  "bpm": 130,
+  "lanes": {
+   "techno": "core"
+  }
+ },
+ {
+  "key": "peak",
+  "name": "Peak-time techno",
+  "words": "Hard kick, dark, driving",
+  "id": "Kenni Sosa - Tribal Area",
+  "title": "Tribal Area",
+  "artist": "Kenni Sosa",
+  "licence": "CC BY-NC 3.0 DE",
+  "page": "https://archive.org/details/ZIMMER038",
+  "genre": "Techno",
+  "sub": "peak-time",
+  "bpm": 135,
+  "lanes": {
+   "techno": "core"
+  }
+ },
+ {
+  "key": "uplifting",
+  "name": "Uplifting trance",
+  "words": "Big, emotional melodies",
+  "id": "Afgin - Soul Uplifter",
+  "title": "Soul Uplifter",
+  "artist": "Afgin",
+  "licence": "CC BY-NC-SA 3.0",
+  "page": "https://ektoplazm.com/free-music/afgin-ray-of-light",
+  "genre": "Trance",
+  "sub": "uplifting",
+  "bpm": 139,
+  "lanes": {
+   "trance": "core"
+  }
+ },
+ {
+  "key": "progpsy",
+  "name": "Progressive psytrance",
+  "words": "Deep, rolling, hypnotic bass",
+  "id": "Uttara - Fiat Lux",
+  "title": "Fiat Lux",
+  "artist": "Uttara",
+  "licence": "CC BY-NC 4.0",
+  "page": "https://ektoplazm.com/free-music/uttara-fiat-lux",
+  "genre": "Progressive psytrance",
+  "sub": "progressive-psy",
+  "bpm": 138,
+  "lanes": {
+   "psy": "core",
+   "trance": "edge"
+  }
+ },
+ {
+  "key": "goa",
+  "name": "Goa trance",
+  "words": "Swirling, colourful melodies",
+  "id": "Afgin - Ray Of Light",
+  "title": "Ray Of Light",
+  "artist": "Afgin",
+  "licence": "CC BY-NC-SA 3.0",
+  "page": "https://ektoplazm.com/free-music/afgin-ray-of-light",
+  "genre": "Goa trance",
+  "sub": "goa",
+  "bpm": 140,
+  "lanes": {
+   "trance": "core",
+   "psy": "core"
+  }
+ },
+ {
+  "key": "fullon",
+  "name": "Full-on psytrance",
+  "words": "Fast, bright, galloping bass",
+  "id": "ITP - Lose Your Illusion (SynSUN Remix)",
+  "title": "Lose Your Illusion (SynSUN Remix)",
+  "artist": "ITP",
+  "licence": "CC BY-NC-SA 4.0",
+  "page": "https://ektoplazm.com/free-music/sumeria",
+  "genre": "Full-on psytrance",
+  "sub": "full-on",
+  "bpm": 147,
+  "lanes": {
+   "psy": "core"
+  }
+ }
+]
