@@ -2,7 +2,7 @@
 // Each one has its own page on a stub server (free port, empty data folder) and a crate of short clips cut here from crate/ with ffmpeg. A
 // tap on the master measures every silence by the wall clock. It fails on more than 3 s of silence that nobody asked for, on any page error,
 // and when the set does not end up where it should.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net'; import assert from 'node:assert/strict'; import { spawn, execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net'; import http from 'node:http'; import assert from 'node:assert/strict'; import { spawn, execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.join(import.meta.dirname, '..'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mtl-survive-')), MOST = 3000, wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -101,6 +101,12 @@ const SETS = {
     await w.eval(() => document.getElementById('video').srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'))); assert.deepEqual(await cam(), [false, 'The camera went away. Your keys still work.']);
     // Switched off while it starts: play() then fails, which says nothing about the camera.
     await w.eval(() => { const v = document.getElementById('video'); v.play = () => new Promise((_, no) => { setTimeout(() => no(new DOMException('interrupted', 'AbortError')), 800); }); document.getElementById('camBtn').click(); }); await wait(500); await w.eval(() => document.getElementById('camBtn').click()); await wait(800); assert.deepEqual(await cam(), [false, '']); return w;
+  },
+  async 'a slow line: the first record takes over 15 s, and the bar says how far it is'() {
+    const drip = http.createServer(async (q, r) => { const b = fs.readFileSync(path.join(TMP, path.basename(q.url))), n = Math.ceil(b.length / 40); r.writeHead(200, { 'content-length': b.length, 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }); for (let i = 0; i < b.length; i += n) { r.write(b.subarray(i, i + n)); await wait(500); } r.end(); }).listen(0, '127.0.0.1');
+    await new Promise(r => drip.once('listening', r)); const w = await open((n, r) => n === 1 && r.continue({ url: `http://127.0.0.1:${drip.address().port}/${path.basename(new URL(r.request().url()).pathname)}` }).then(() => true)), bar = () => w.eval(() => document.getElementById('noteBar').value);
+    await w.page.click('#start'); await wait(8000); const a = await bar(); await wait(6000); const b = await bar(); assert.ok(a > 0.1 && b > a + 0.15 && b < 1, `${a} then ${b}`); assert.match(await w.text('#noteGot'), /^[\d.]+ of [\d.]+ MB, about \d+ s left$/);
+    await w.page.waitForFunction(() => __mtl.set?.state === 'playing' && __quiet.loud, null, { timeout: 60000 }); assert.equal(w.asked[0], await w.eval(() => __mtl.eng.lead.url)); assert.equal(await w.page.isVisible('#note'), false); await wait(3000); drip.close(); return w;
   },
   async 'the next record never answers'() {
     const w = await open(n => n === 2); await w.play(); await wait(100000); assert.ok(await w.mixes() >= 1, 'another record was mixed in'); return w;

@@ -57,7 +57,13 @@ const clock = () => { const s = Math.max(0, Math.round(ctx.currentTime - S.t0));
 const round = P => Object.fromEntries(KEYS.map(k => [k, +P[k].toFixed(2)]));
 const nameOf = t => { const i = t.title.indexOf(' - '); return i < 0 ? [null, t.title] : [t.title.slice(0, i), t.title.slice(i + 3)]; }, called = t => nameOf(t)[1];
 let toastT = 0; function tell(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4500); }
-function note(says, button, act) { $('note').hidden = !says; if (!says) return; $('noteSays').replaceChildren(...[says].flat()); $('noteBtn').textContent = button; $('noteBtn').onclick = act; }
+function note(says, button, act) { $('note').hidden = !says; $('noteBar').hidden = true; $('noteGot').textContent = ''; if (!says) return; $('noteSays').replaceChildren(...[says].flat()); $('noteBtn').textContent = button; $('noteBtn').onclick = act; }
+// The bar under the note: how much of a record is here. Without a size it only moves: busy, nobody knows how long.
+function bar(got, size, secs) {
+  const b = $('noteBar'), mb = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0), left = Math.round(secs * (size - got) / got), done = got >= size; b.hidden = false;
+  if (!size || done) b.removeAttribute('value'); else b.value = got / size;
+  $('noteGot').textContent = !size ? '' : done ? 'Downloaded. Putting it on the deck' : `${mb(got)} of ${mb(size)} MB${secs > 2 && got && left > 2 ? `, about ${left < 90 ? `${left} s` : `${Math.round(left / 60)} min`} left` : ''}`;
+}
 const view = v => { document.body.dataset.view = v; scrollTo(0, 0); };
 
 // ---------- the crate ----------
@@ -75,8 +81,20 @@ async function loadCrate() {
 async function load(t) {
   if (t.blob) return ctx.decodeAudioData(await t.blob.arrayBuffer());    // the listener's own song, from this browser
   const no = e => { throw Object.assign(new Error(PUBLIC ? 'The music could not be fetched. Check your internet.' : 'The music server is not answering.'), e?.name === 'TimeoutError' ? { slow: true } : { away: true }); };
-  const r = await fetch(t.url, { signal: AbortSignal.timeout(15000) }).catch(no); if (!r.ok) throw new Error(`${t.title} could not be read (${r.status}).`);
-  return ctx.decodeAudioData(await r.arrayBuffer().catch(no));
+  // Too slow means 15 s without a single byte, not 15 s in all: a record is 5 to 65 MB, which takes a slow line minutes. (On the public site t.size is the original's, not the MP3's.)
+  const set = S, stop = new AbortController(), late = () => stop.abort(new DOMException('', 'TimeoutError')), parts = [], from = performance.now(); let got = 0, timer = setTimeout(late, 15000);
+  try {
+    const r = await fetch(t.url, { signal: stop.signal }).catch(no); if (!r.ok) throw new Error(`${t.title} could not be read (${r.status}).`);
+    const size = +r.headers.get('content-length') || (!PUBLIC && t.size), body = r.body.getReader();
+    for (;;) {
+      if (set?.state === 'loading') bar(got, size, (performance.now() - from) / 1000); t.here = size ? Math.min(1, got / size) : 0;
+      const { done, value } = await body.read().catch(no); if (done) break;
+      if (S !== set) { stop.abort(); throw new Error('The set is over.'); }   // cancelled: the rest is not needed
+      parts.push(value); got += value.length; clearTimeout(timer); timer = setTimeout(late, 15000);
+    }
+    if (set?.state === 'loading') bar(1, 1);
+  } finally { clearTimeout(timer); t.here = null; }
+  return ctx.decodeAudioData(await new Blob(parts).arrayBuffer());
 }
 // Not to be played: a record that just failed, and one under 48 bars (about 90 s), which is over before the next one is ready. prep.mjs names those.
 const bad = (t, e) => { t.badUntil = Date.now() + (e.slow ? 120000 : 600000); }, fine = l => l.filter(t => !(t.badUntil > Date.now()) && !(t.an?.bars < 48));
@@ -353,7 +371,7 @@ function paintNext() {
   const m = eng.mixing, nx = m ? m.to : eng.next, secs = Math.round(untilMix()), box = $('next'), last = S.state === 'closing' && (!m || eng.final), end = S.final && !m; box.hidden = !(m || end || S.asked || (nx && secs <= 45)); if (box.hidden) return;
   if (end) { $('nextSays').textContent = 'Last record,'; $('nextWhat').textContent = ''; $('nextWhen').textContent = secs < 60 ? 'ends in under a minute' : `ends in about ${Math.round(secs / 60)} min`; return; }
   $('nextSays').textContent = last ? 'Last record:' : 'Next:'; $('nextWhat').textContent = nx ? nameOf(nx).filter(Boolean).join(' - ') : 'choosing';
-  $('nextWhen').textContent = m ? 'mixing in now' : !nx?.buffer ? 'getting it ready' : secs < 2 ? 'now' : secs < 90 ? `in ${secs} s` : `in ${Math.round(secs / 60)} min`;
+  $('nextWhen').textContent = m ? 'mixing in now' : !nx?.buffer ? (nx?.here < 1 && nx.here != null ? `downloading, ${Math.floor(nx.here * 100)}%` : 'getting it ready') : secs < 2 ? 'now' : secs < 90 ? `in ${secs} s` : `in ${Math.round(secs / 60)} min`;
 }
 function nowPlaying() {
   const t = live() ? eng?.lead : null; $('who').textContent = DJS[avatar].name; document.title = t ? `${called(t)} · AI DJ` : 'AI DJ'; if (!t) return $('track').replaceChildren();
@@ -408,7 +426,7 @@ async function start() {
   readChoices(); const set = S = newSet(), gone = () => S !== set; let e = null;
   pausedAt = 0; audioT = 0; heldTs = -1; still = ''; working = autoWork = false; awayAt = 0; eng = null; camera.fresh(); $('workChip').hidden = $('next').hidden = true; $('said').textContent = ''; $('hyps').replaceChildren();
   for (const i of document.querySelectorAll('#filter, .eq')) i.value = 0; $('lookBtn').hidden = djChar !== 'general'; $('lastBtn').disabled = false;
-  document.activeElement?.blur(); view('set'); closePanel(); nowPlaying(); paintCam(''); note('Getting the first record', 'Cancel', cancel); document.querySelector('.keys').inert = true; wake();
+  document.activeElement?.blur(); view('set'); closePanel(); nowPlaying(); paintCam(''); note('Getting the first record', 'Cancel', cancel); bar(); document.querySelector('.keys').inert = true; wake();
   try {
     await Promise.race([booked, sleep(2000)]); await Promise.all([loadCrate(), sleep(30)]); if (gone()) return;   // (sleep: the words above are painted before the shaders are built)
     if (!crate.length) throw new Error('There are no records yet. Put music files in the crate folder.');
@@ -417,7 +435,7 @@ async function start() {
     eng = e; e.calm = working = $('working').checked; $('workChip').hidden = !working; e.montageOK = !working && style === 'mix';
     for (let tries = 1; ; tries++) {
       const ok = fine(crate), first = warmStart(songsFirst(ok.length ? ok : crate, ownDJ(), new Set()), style, taste, playedAt, Math.random, book, Date.now(), localStorage.mtlOpen, djChar);
-      note(['Getting the first record', el('small', first.title)], 'Cancel', cancel);
+      note(['Getting the first record', el('small', first.title)], 'Cancel', cancel); bar();
       try { await e.start(first); if (gone()) return; begin(set, first); return; }
       catch (x) { if (gone()) return; console.warn(x.message); if (x.away) throw x; bad(first, x); if (tries === 3) throw new Error('Three records could not be read. Press Play to try others.'); }
     }
