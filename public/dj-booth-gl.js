@@ -193,10 +193,12 @@ void main(){
 const FIG = `#version 300 es
 precision highp float;
 ${CAMERA}
-uniform vec3 SH0, SH1, EL0, EL1, WR0, WR1, NK, HD, HIP, CU0, CU1, CA0, CA1, HL0, BK;
+uniform vec3 SH0, SH1, EL0, EL1, WR0, WR1, NK, HD, HIP, CU0, CU1, CA0, CA1, HL0;
 uniform mat3 HR, HM0, HM1; uniform vec4 BD[8];   // BD: points along the headband
 uniform vec4 FC0, FC1, FACE, BODY, LOOK, BOUND; uniform vec2 TH0, TH1, GAZE, ARMS; uniform vec3 HEADR;
-uniform vec4 FEAT, MARK; uniform float LEN, CHAIN;   // FEAT: jaw, nose, eyes, top; MARK: moustache, grey, freckles, -
+uniform vec4 FEAT, MARK, SW; uniform float LEN, CHAIN;   // SW: how the ends of long hair hang: sideways, back, then the turn at the head and at the ends
+float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h12(vec2(i, 1.)), h12(vec2(i + 1., 1.)), f); }
+// FEAT: jaw, nose, eyes, top; MARK: moustache, grey, freckles, -
 uniform vec3 SKIN, HAIRC, SHIRT, TRIM, LIPC, IRIS, RIM; uniform float GLOW, HS;   // HS: hand length / 12.2 cm, the hand below's own
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 int gM;   // material of the nearest part: low 3 bits the material, then the arm (1 left, 2 right)
@@ -246,6 +248,17 @@ void arm(vec3 p, vec3 s, vec3 e, vec3 w, mat3 hm, vec4 cu, vec2 th, int sid, ino
   SUN(d, a, .45, sid)                                                                                // the arm out of it: a crisp hem
 }
 float lock(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 s = vec3(1., 1., 2.6); return sdRC(a + (p - a) * s, a, a + (b - a) * s, r1, r2) / 2.6; }   // a flat lock of hair
+// a point in the frame of the hanging hair: it leaves the head with the head's turn, and its ends follow later (y down from the head, z out of the back)
+vec3 hang(vec3 p){
+  float u = clamp((HD.y - 1. - p.y) / (10. + LEN), 0., 1.), an = mix(SW.z, SW.w, u * u * (3. - 2. * u)), c = cos(an), s = sin(an); vec3 q = p - HD - vec3(SW.x, 0., SW.y) * u * u;
+  return vec3(c * q.x - s * q.z, q.y, s * q.x + c * q.z);
+}
+// the glasses stand apart from the body: main() lays them over it by how much of the pixel they cover, so that their thin edges don't crawl
+float specs(vec3 p){
+  vec3 h = (p - HD) * HR, hx = vec3(abs(h.x), h.yz), g = hx - vec3(3.25, 1.5, 9.); float w = LOOK.z > 1.5 ? .34 : .18, r = min(w, .2);
+  vec2 q = vec2(abs(sdRect(g.xy, vec2(2.05, 1.5), .75)), abs(g.z)) - vec2(w, .24) + r;
+  return min(min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r, min(sdCap(h, vec3(-1.4, 2.1, 9.1), vec3(1.4, 2.1, 9.1), w * .9), sdCap(hx, vec3(5.3, 2., 8.9), vec3(HEADR.x + .1, 1.5, 1.), w * .85)));
+}
 float cup(vec3 p, vec3 c, vec3 a){ vec3 q = p - c; float y = dot(q, a); vec2 w = vec2(length(q - a * y) - 2.7, abs(y) - .95); return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .6; }
 float map(vec3 p){
   gM = 1;
@@ -275,24 +288,22 @@ float map(vec3 p){
     SUN(d, hd, 2.2, 0)
     UNI(d, length(hx - vec3(3.05, 1.5, 6.75)) - 1.62, 3)                                                // eyes
     if (hs > 0 && hs != 5) {                                                                                   // hair: a shell over the scalp above the hairline
-      float fz = h.z / HEADR.z, th = lng ? 1. : hs == 6 ? 1.3 : .45 + 1.1 * smoothstep(4., 9., h.y) * smoothstep(-6., 5., h.z), sd = lng ? -2. : 1.2;
-      float hl = fz >= 0. ? mix(sd, hs == 3 ? 4.3 + .3 * sin(h.x * 2.4) : lng ? 8.3 - .1 * h.x * h.x - .12 * hx.x : 6.9 + .12 * sin(h.x * 4.7) * sin(h.x * 1.9 + 1.) + .9 * smoothstep(2., 5., hx.x) * step(hx.x, 6.5), smoothstep(.3, .8, fz)) : mix(sd, lng ? -8. : -5., smoothstep(.05, .7, -fz));
-      hr = smax(skull - th, hl - h.y - 0., lng ? 1.2 : .7);
-      hr += (lng ? .03 * sin(h.x * 5.3 + .6 * sin(h.y * .7)) + .5 * exp(-h.x * h.x * 14.) * step(4., h.y) : hs == 6 ? .5 * sin(h.x * 2.2 + 1.3 * sin(h.z * 1.3)) * sin(h.y * 2.4 + 1.1 * sin(h.x * 1.1)) * sin(h.z * 2.5 + .7) : .07 * sin(atan(h.x, h.y) * 14.) * sin(h.z * 1.6 + h.x));   // strands and tufts
-    }
-    if (LOOK.z > .5) {                                                                              // glasses
-      vec3 g = hx - vec3(3.25, 1.5, 9.);
-      float w = LOOK.z > 1.5 ? .34 : .17;                                                           // the frame's width: thick black ones are half the face
-      float gd = max(abs(sdRect(g.xy, vec2(2.05, 1.5), .75)) - w, abs(g.z) - .28);
-      gd = min(gd, sdCap(h, vec3(-1.4, 2.1, 9.2), vec3(1.4, 2.1, 9.2), w));
-      UNI(d, min(gd, sdCap(hx, vec3(5.3, 2., 8.8), vec3(HEADR.x + .1, 1.5, 1.), w * .9)), 6)
+      float fz = h.z / HEADR.z, th = lng ? 1.05 : hs == 6 ? 1.3 : .45 + 1.1 * smoothstep(4., 9., h.y) * smoothstep(-6., 5., h.z), sd = lng ? -2. : 1.2;
+      float hl = fz >= 0. ? mix(sd, hs == 3 ? 4.25 + .12 * sin(h.x * 2.1 + .7) + .07 * sin(h.x * 5.3) - .012 * h.x * h.x : lng ? 8.3 - .1 * h.x * h.x - .12 * hx.x : 6.9 + .12 * sin(h.x * 4.7) * sin(h.x * 1.9 + 1.) + .9 * smoothstep(2., 5., hx.x) * step(hx.x, 6.5), smoothstep(.3, .8, fz)) : mix(sd, lng ? -8. : -5., smoothstep(.05, .7, -fz));
+      if (lng) th *= mix(hs == 3 ? .5 : .12, 1., smoothstep(-.5, 5., h.y - hl));                      // it grows out of the scalp: thin at the hairline
+      hr = smax(skull - th, hl - h.y, lng ? .4 : .7);
+      float sid = hs == 3 ? mix(h.z, h.x, smoothstep(2., 6., h.z)) : .6 * h.y - .6 * h.z + .25 * abs(h.x);                      // which strand: a fringe falls forward, parted hair to the sides
+      hr += (lng ? .04 * sin(sid * 2.3 + .6 * sin(h.y * .4)) + .16 * exp(-h.x * h.x * 4.) * smoothstep(5., 8., h.y) * (hs == 3 ? smoothstep(3., -2., h.z) : 1.) : hs == 6 ? .5 * sin(h.x * 2.2 + 1.3 * sin(h.z * 1.3)) * sin(h.y * 2.4 + 1.1 * sin(h.x * 1.1)) * sin(h.z * 2.5 + .7) : .07 * sin(atan(h.x, h.y) * 14.) * sin(h.z * 1.6 + h.x));   // strands and tufts
     }
   }
-  if (lng && min(sdCap(p, BK + vec3(0., 9., 0.), BK - vec3(0., LEN, 0.), 16.), sdCap(p, HD, HL0, 6.)) < d + 3.) {   // long hair: down behind the shoulders, so that it stays clear of the headphones
-    float wv = .07 * sin(p.x * 3.1 + .5 * sin(p.y * .5)) + .03 * sin(p.x * 7.3 + p.z * 2.) + (hs == 4 ? .45 * sin(p.y * 1.3 + p.x * .5) * sin(p.y * .4 + 1.) : 0.);
-    hr = smin(hr, sdRBox(p - BK - vec3(0., 5.5 - LEN * .5, 0.), vec3(HEADR.x + 2.6, 5.5 + LEN * .5, 3.2), 3.) + wv, 5.);
-    hr = smin(hr, lock(p, HD + HR * vec3(-HEADR.x + .3, -.5, -2.), HL0, 3.3, .9) + wv, 3.);
-    hr = smin(hr, lock(p, HD + HR * vec3(HEADR.x - .3, -.5, -2.), vec3(2. * NK.x - HL0.x, HL0.yz), 3.1, .8) + wv, 3.);
+  if (lng && min(sdCap(p, HD - vec3(0., 2., 6.), HD - vec3(0., 11. + LEN, 6.5), 17.), sdCap(p, HD, HL0, 6.)) < d + 3.) {   // long hair: down behind the shoulders, so that it stays clear of the headphones
+    vec3 q = hang(p); float u = clamp((-1. - q.y) / (10. + LEN), 0., 1.), sx = sign(q.x);
+    float wv = .05 * sin(q.x * 2.3 + .5 * sin(q.y * .4)) + (hs == 4 ? .42 * sin(q.y * 1.15 + q.x * .45 + sx) * sin(q.y * .37 + 1. + sx * .6) : 0.);
+    vec3 b = q - vec3(0., -5.5 - LEN * .5 + .35 * sin(q.x * .9 + 1.) * u * u, -6.3 + .022 * q.x * q.x);                      // it wraps round the neck, and its ends are uneven
+    hr = smin(hr, sdRBox(b, vec3(HEADR.x + 1.5 - .7 * u * u, 5.5 + LEN * .5, 3. - 1.1 * u * u), 1.9) + wv, 3.5);
+    vec3 e = HL0 + vec3(SW.x, 0., SW.y) * .6;
+    hr = smin(hr, lock(p, HD + HR * vec3(-HEADR.x + .3, -.5, -2.), e, 3.2, .9) + wv, 3.);
+    hr = smin(hr, lock(p, HD + HR * vec3(HEADR.x - .3, -.5, -2.), vec3(2. * NK.x - HL0.x + SW.x * .6, e.yz), 3.2, .9) + wv, 3.);
     hr = smax(hr, .5 - min(cup(p, CU0, CA0), cup(p, CU1, CA1)), .6);                               // and a cup at the ear presses it in
   }
   SUN(d, hr, .5, 2)
@@ -321,24 +332,28 @@ void main(){
   vec2 fc = gl_FragCoord.xy / K; vec3 rd = normalize(ray(fc)); float px = PR.x * K.x;                  // px: rendered pixels per unit of slope
   vec3 oc = CAM - BOUND.xyz; float b = dot(oc, rd), disc = b * b - dot(oc, oc) + BOUND.w * BOUND.w;
   if (disc < 0.) discard;
-  float t = max(-b - sqrt(disc), 0.), t1 = -b + sqrt(disc), best = 1e9, tb = t; bool hit = false;
+  float t = max(-b - sqrt(disc), 0.), t1 = -b + sqrt(disc), best = 1e9, tb = t, gb = 1e9, gt = t; bool hit = false, gls = LOOK.z > .5;   // gb: how near the ray came to the glasses, in pixels, before it met anything else
   for (int i = 0; i < 120; i++) {
     float d = map(CAM + rd * t), r = d * px / t;                                                    // distance in pixels
     if (r < best) { best = r; tb = t; }
     if (r < .35) { hit = true; break; }
-    t += d * .9; if (t > t1) break;
+    d *= .9;
+    if (gls) { float g = length(CAM + rd * t - HD) - 14.; if (g < 1.) { g = specs(CAM + rd * t); if (g * px / t < gb) { gb = g * px / t; gt = t; } if (gb < -.6) break; } d = min(d, max(abs(g) * .9, .5 * t / px)); }
+    t += d; if (t > t1) break;
   }
   float a = hit ? 1. : 1. - smoothstep(0., 1.5, best);                                              // soft silhouette from the nearest miss
-  if (a <= 0.) discard;
+  float cov = clamp(.5 - gb, 0., 1.);
+  if (max(a, cov) <= 0.) discard;
   vec3 p = CAM + rd * tb; map(p); int mt = gM, side = mt >> 3, base = mt & 7;
+  if (gb < -.6) { tb = gt; a = 0.; }
   float pxc = tb / px;                                                                              // cm per pixel here
   vec3 n = nrm(p, max(.02, pxc * .6)), v = -rd, h = (p - HD) * HR, hx = vec3(abs(h.x), h.yz);
-  vec3 alb = SHIRT, tg = vec3(0.); float spec = .06, shin = 10., sk = 0.;
+  vec3 alb = SHIRT, tg = vec3(0.); float strand = 0.; float spec = .06, shin = 10., sk = 0.;
   if (base == 0) {
     alb = SKIN; spec = .22; shin = 28.; sk = 1.;
     if (side == 0 && length(h) < 14.) {
       float aa = pxc * 1.2;
-      float fz = h.z / HEADR.z, gr = h12(floor(h.xy * 7.) + floor(h.z * 7.) * 17.);                   // gr: single hairs
+      float fz = h.z / HEADR.z, gr = mix(h12(floor(h.xy * 7.) + floor(h.z * 7.) * 17.), .5, smoothstep(.2, .8, pxc * 7.));                   // gr: single hairs
       if (int(LOOK.x + .5) == 5) {                                                                  // a shaved head: the shadow of the hair, its line square over the forehead
         float hl = fz >= 0. ? mix(.5, 6.7, smoothstep(.3, .8, fz)) : mix(.5, -5., smoothstep(.05, .7, -fz));
         alb = mix(alb, HAIRC, (.5 + .22 * gr) * smoothstep(hl - .5, hl + .7, h.y) * (1. - smoothstep(HEADR.x - .1, HEADR.x + .4, hx.x) * step(h.y, 2.8)));
@@ -365,8 +380,14 @@ void main(){
       }
     }
   } else if (base == 2) {                                                                          // hair: strands combed back (short) or falling (long)
-    bool lg = LOOK.x > 1.5 && LOOK.x < 4.5; vec3 fl = lg ? -HR[1] : -HR[2]; tg = normalize(fl - n * dot(n, fl));
-    alb = HAIRC * (.7 + .6 * h12(vec2(floor((lg ? h.x * 9. : atan(h.x, h.y) * 30.) + .5 * sin(h.y * 3.)), 1.))); spec = .02; shin = 8.;
+    bool lg = LOOK.x > 1.5 && LOOK.x < 4.5; vec3 fl = lg ? (LOOK.x > 2.5 && LOOK.x < 3.5 ? 0. : 1.3 * clamp(h.x, -1., 1.)) * HR[0] - HR[1] : -HR[2], nh = abs(n * HR), q = lg ? hang(p) : h;
+    float low = lg ? smoothstep(-1., -6., h.y) : 0.; fl = mix(fl, vec3(0., -1., 0.), low); tg = normalize(fl - n * dot(n, fl) + 1e-4);
+    // which strand this is, in cm across the fall; the finest strands fade out before they are thinner than two pixels, or they would flicker
+    float ix = lg ? mix(h.x, q.x, low) : atan(h.x, h.y + 3.) * 9., iz = lg ? mix(LOOK.x > 2.5 && LOOK.x < 3.5 ? h.z + .3 * h.y : .6 * h.y - .6 * h.z + .25 * hx.x, q.z, low) : ix, wx = (LOOK.x > 2.5 && LOOK.x < 3.5 ? 1. : low) * smoothstep(.35, .65, (nh.z + (LOOK.x > 2.5 && LOOK.x < 3.5 ? nh.y : 0.)) / (nh.x + nh.y + nh.z)), wob = .25 * sin(h.y * .6);
+    float s1 = mix(n1(iz * 2.2 + wob), n1(ix * 2.2 + wob + 50.), wx) - .5, s2 = (mix(n1(iz * 4.6 + wob), n1(ix * 4.6 + wob + 90.), wx) - .5) * (1. - smoothstep(.25, .6, pxc * 4.6))
+      + .7 * (mix(n1(iz * 11. + wob), n1(ix * 11. + wob + 20.), wx) - .5) * (1. - smoothstep(.25, .6, pxc * 11.));
+    alb = HAIRC * (LOOK.x > 5.5 ? .92 + .25 * s1 : .92 + .45 * s1 + .75 * s2); strand = LOOK.x > 5.5 ? 0. : s1 + s2; spec = .02; shin = 8.;
+    if (lg) alb *= mix(1., .72, low * smoothstep(-2., -9., q.z - 2.2));                             // darker deep behind the neck
   }
   else if (base == 3) {                                                                             // eye: lids, iris and pupil painted on the ball
     float sx = sign(h.x); vec3 e = (h - vec3(sx * 3.05, 1.5, 6.75)) / 1.62;
@@ -378,7 +399,6 @@ void main(){
     alb = mix(alb, SKIN * .86, lid); alb = mix(alb, vec3(.03, .02, .02), (1. - smoothstep(.04, HEADR.x < 8.25 ? .17 : .1, abs(e.y - up))) * .9);   // the lash line spec = lid > .5 ? .2 : 1.; shin = lid > .5 ? 28. : 140.; sk = lid;
   }
   else if (base == 4) { alb = vec3(.025); spec = .5; shin = 40.; }
-  else if (base == 6) { alb = vec3(.015); spec = .9; shin = 90.; }
   if (base == 1) {                                                                                  // clothes
     vec3 q = p - NK - vec3(0., -1.2, .4), s = side == 1 ? SH0 : SH1, e = side == 1 ? EL0 : EL1, ax = normalize(e - s), m = p - (SH0 + SH1) * .5;
     float tr = (1. - smoothstep(.5, .7, abs(length(q.xz) - BODY.z - .9))) * (1. - smoothstep(1., 1.4, abs(q.y))), aa = pxc * 1.2, front = step(0., q.z);
@@ -401,23 +421,39 @@ void main(){
   // light: the screens in front and a little below (key), the rig above (fill), two rims in the stage colour
   vec3 L1 = normalize(vec3(-.35, .45, 1.)), L2 = normalize(vec3(0., -.6, 1.)), L3 = normalize(vec3(.3, 1., -.1)), KEY = vec3(1., .95, .9) * .85, FILL = mix(vec3(1.), RIM, .6) * .22;
   float d1 = dot(n, L1), fr = pow(1. - max(dot(n, v), 0.), 3.);
-  float ao = occ(p, n);
+  float ao = occ(p, n); if (gls) ao *= mix(.7, 1., smoothstep(0., 1.2, specs(p)));                   // the frames' shadow on the face
   vec3 col = alb * (KEY * mix(max(d1, 0.), max((d1 + .4) / 1.4, 0.), sk) + vec3(.6, .75, 1.) * .22 * max(dot(n, L2), 0.) + FILL * max(dot(n, L3), 0.) + RIM * .05 + .02) * ao;
   col += alb * vec3(1., .28, .16) * .16 * sk * (1. - smoothstep(0., .55, abs(d1)));                // warm light under the skin at the terminator
   col += KEY * spec * pow(max(dot(n, normalize(L1 + v)), 0.), shin) * (.4 + .6 * ao);
-  if (base == 2) { float dull = int(LOOK.x + .5) == 6 ? .15 : .55; vec3 hv = normalize(L1 + v); float t1 = dot(tg, hv), t2 = dot(normalize(tg + n * .25), hv);   // Kajiya-Kay: a white and a tinted band
+  if (base == 2) { float dull = int(LOOK.x + .5) == 6 ? .15 : .42; vec3 hv = normalize(L1 + v); float t1 = dot(tg, hv), t2 = dot(normalize(tg + n * (.25 + .35 * strand)), hv); dull *= 1. + .9 * strand;   // Kajiya-Kay: a white and a tinted band
     col += KEY * dull * (.12 * pow(1. - t1 * t1, 40.) + alb * 1.6 * pow(1. - t2 * t2, 12.)) * ao * max(d1 + .3, 0.); }
-  col += RIM * (max(dot(n, normalize(vec3(-.75, .35, -.6))), 0.) + max(dot(n, normalize(vec3(.75, .35, -.6))), 0.) * .8 + .25) * fr * (.9 + GLOW) * (.5 + .5 * ao);
+  col += RIM * (max(dot(n, normalize(vec3(-.75, .35, -.6))), 0.) + max(dot(n, normalize(vec3(.75, .35, -.6))), 0.) * .8 + .25) * fr * (.9 + GLOW) * (.5 + .5 * ao) * (base == 2 ? .6 + .8 * strand : 1.);
   col = mix(col, .8 + .2 * (1. - exp(-(col - .8) / .2)), step(.8, col));                         // roll off the highlights only: skin keeps its hue
   col = pow(col, vec3(1. / 2.2)) + dither(fc);
   o0 = vec4(col * a, a);
   o1 = o0 * (side == 1 ? ARMS.x : side == 2 ? ARMS.y : 0.);
+  if (cov > 0.) {                                                                                  // the glasses over it: black, with one broad soft light
+    vec3 gp = CAM + rd * gt, gn = vec3(0.); float e = max(.06, gt / px * 1.5); int Z0 = int(min(BOUND.w, 0.));
+    for (int i = Z0; i < 4; i++) { vec3 k = 2. * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.; gn += k * specs(gp + k * e); }
+    gn = normalize(gn + 1e-5); float gl1 = max(dot(gn, normalize(L1 + v)), 0.);
+    vec3 gc = pow(vec3(.012) + KEY * (.05 * gl1 * gl1 + .1 * pow(gl1, 14.)) + RIM * .02, vec3(1. / 2.2));
+    o0 = mix(o0, vec4(gc, 1.), cov); o1 *= 1. - cov;
+  }
 }`;
 
 const BLIT = `#version 300 es
 precision highp float;
 uniform sampler2D TX; out vec4 o;
-void main(){ o = texelFetch(TX, ivec2(gl_FragCoord.xy), 0); }`;
+float lu(vec4 c){ return dot(c.rgb, vec3(.3, .59, .11)) + c.a * .25; }
+void main(){   // the figure is one ray a pixel: this smooths the steps where one part ends in front of another (FXAA, after Lottes)
+  ivec2 i = ivec2(gl_FragCoord.xy); vec2 s = 1. / vec2(textureSize(TX, 0)), u = gl_FragCoord.xy * s; vec4 m = texelFetch(TX, i, 0);
+  float a = lu(texture(TX, u - s * .5)), b = lu(texture(TX, u + s * vec2(.5, -.5))), c = lu(texture(TX, u + s * vec2(-.5, .5))), d = lu(texture(TX, u + s * .5)), l = lu(m), lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d)));
+  if (hi - lo < max(.03, hi * .1)) { o = m; return; }
+  vec2 e = vec2((a + b) - (c + d), (a + c) - (b + d)); e.x = -e.x;
+  e = clamp(e / (min(abs(e.x), abs(e.y)) + max((a + b + c + d) * .03, .008)), -6., 6.) * s;
+  vec4 A = .5 * (texture(TX, u - e / 6.) + texture(TX, u + e / 6.)), B = A * .5 + .25 * (texture(TX, u - e * .5) + texture(TX, u + e * .5)); float k = lu(B);
+  o = k < lo || k > hi ? A : B;
+}`;
 
 let gl = null, cv = null, tried = false, back, fig, blit, fbo, tx = [], K = [1, 1];
 const gov = governor(2.5e6);                // calibration knob: figure pixels to start at
@@ -463,7 +499,7 @@ export function drawScene(W, H, dpr, dt, cam, bu, fu, rect) {
   if (cv.width !== rw || cv.height !== rh) {
     cv.width = rw; cv.height = rh;
     for (const t of tx) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, rw, rh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx[0], 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, tx[1], 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);

@@ -17,7 +17,7 @@ const tone = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseIn
 const char2D = L => ({ sh: L.body[0], waist: L.body[1] * .85, neck: L.body[2], head: L.head, skin: [tone(L.skin, .6), tone(L.skin, .82), L.skin], hair: L.hair ? L.hairC : tone(L.skin, .75),
   tip: L.trim, shirt: L.shirt, long: L.hair >= 2 && L.hair <= 4 });
 let SKIN = null, who = 'woman';                                                          // until st.dj says otherwise
-const hairLag = [0, 0], hairP = [0, 0, 0], hairV = [0, 0, 0];
+const hairLag = [0, 0], hairP = [0, 0, 0, 0], hairV = [0, 0, 0, 0], sway = [0, 0, 0, 0];   // the ends of the hair: where they are and which way they face, and how that differs from the head
 
 // ---- camera: world in cm, x right, y up, z towards the viewer; table top at y = 0 ----
 const CAM = [0, 82, 122], AT = [0, 6, -16];
@@ -667,8 +667,9 @@ export function drawBooth(canvas, st) {
     neck: [L[0] + swayX, 43 + bob + L[1] - hunch * .4, -50 + L[2] * 1.05 + hunch * 1.2], hipX };
   J.head = [J.neck[0] + Math.sin(pose.roll) * 4, J.neck[1] + 14.5 - Math.hypot(nodNow, .02) * 3, J.neck[2] + 1.5 + nodNow * 6]; lastHead = J.head;
   const basePitch = pose.pitch; pose.pitch = clamp(pose.pitch + nodNow, -LIM.up - .2, LIM.down + .2);
-  if (!hairP[1]) hairP.splice(0, 3, ...J.head);
-  for (let j = 0; j < 3; j++) { hairV[j] += (36 * (J.head[j] - hairP[j]) - 8 * hairV[j]) * dt; hairP[j] += hairV[j] * dt; }   // hair trails the head a little
+  const ends = [...J.head, pose.yaw * .45]; if (!hairP[1]) hairP.splice(0, 4, ...ends);
+  for (let j = 0; j < 4; j++) for (let i = 0, n = Math.ceil(dt * 120), h = dt / n; i < n; i++) { hairV[j] += ((j === 3 ? 30 : 42) * (ends[j] - hairP[j]) - (j === 3 ? 7 : 6.5) * hairV[j]) * h; hairP[j] += hairV[j] * h; }   // the ends swing after the head like a pendulum, turn less than it does, and settle
+  const soft = (v, m) => m * Math.tanh(v / m); sway[0] = soft((hairP[0] - J.head[0]) * 1.5 + pose.roll * -3, 4.5); sway[1] = soft((hairP[2] - J.head[2]) * 1.2, 2); sway[2] = pose.yaw * .8; sway[3] = hairP[3];
   hairLag[0] = clamp((hairP[0] - J.head[0]) * 1.3, -4, 4); hairLag[1] = clamp((J.head[1] - hairP[1]) * 1.3, -3, 3);
   const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw), cp = Math.cos(pose.pitch), sp = Math.sin(pose.pitch), cr = Math.cos(pose.roll), sr = Math.sin(pose.roll);
   const rot = ([x, y, z]) => { [x, z] = [x * cy + z * sy, -x * sy + z * cy]; [y, z] = [y * cp - z * sp, y * sp + z * cp]; return [x * cr + y * sr, -x * sr + y * cr, z]; };   // head space -> world
@@ -765,10 +766,9 @@ export function drawBooth(canvas, st) {
     const HR = [...rot([1, 0, 0]), ...rot([0, 1, 0]), ...rot([0, 0, 1])], rx = LK.head[0], N = J.neck, Hd = J.head;
     const back = cups.map(([c]) => add(c, [0, 5, -17])), band = [];                         // the headband: an arc from cup to cup behind the neck (a Bezier curve; 17 cm back clears the head)
     for (let i = 0; i < 8; i++) { const t = i / 7, s = 1 - t; band.push(...[0, 1, 2].map(j => s * s * s * cups[0][0][j] + 3 * s * s * t * back[0][j] + 3 * s * t * t * back[1][j] + t * t * t * cups[1][0][j]), 0); }
-    const lagX = hairLag[0], lagY = -hairLag[1];
     const fu = { ...lookU, SH0: J.sh[0], SH1: J.sh[1], EL0: hands[0].el, EL1: hands[1].el, WR0: hands[0].wrIK, WR1: hands[1].wrIK, NK: N, HD: Hd, HIP: [J.hipX, -2, N[2]],
       CU0: cups[0][0], CU1: cups[1][0], CA0: cups[0][1], CA1: cups[1][1], 'BD[0]': band,
-      BK: add(Hd, [lagX * .6, -11 + lagY, -6.5]), HL0: [N[0] - rx + .4 + lagX * .6, N[1] - 5 + lagY, N[2] - 6],
+      SW: sway, HL0: [N[0] - rx + .4, N[1] - 5, N[2] - 6],
       HR, HM0: hands[0].frame, HM1: hands[1].frame, FC0: hands[0].curl.slice(0, 4), FC1: hands[1].curl.slice(0, 4), TH0: hands[0].curl.slice(4), TH1: hands[1].curl.slice(4),
       FACE: [pose.smile, pose.open, pose.brow, pose.lid], GAZE: [pose.gx, pose.gy], ARMS: [hands[0].front, hands[1].front], RIM: hslRgb(hue, .85, .6).map(c => c ** 2.2), GLOW: beatK,
       BOUND: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2] };
