@@ -2,7 +2,7 @@
 // research/booth-motion.md §3 and the DJ-PLAN §3 startCut kinds can, at 125 and 145 BPM. Then the engine itself (dj-engine.js): in
 // simulated sets every move it makes has a hand and takes a hand's time, and a SKIP lands 1.8 s to 1.8 s + a bar after the key.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { GEAR, FITTS, reach, spot, planHands, minDur, ends } from '../public/dj-hands.js';
+import { staysOn, GEAR, FITTS, reach, spot, planHands, minDur, ends } from '../public/dj-hands.js';
 import { createDecks, PERSONA } from '../public/dj-engine.js';
 import { loadCrate, simulate, defaultPick, fakeContext, lcg } from './set-sim.mjs';
 
@@ -261,4 +261,12 @@ test('stage A and B, and plan(): the title appears 0.5 s after LOAD, the trim st
   const t = e.at + 4 * bar; assert.ok(d.eng.moves(t).every(m => m.track === undefined && m.audio === undefined && Number.isFinite(m.at)), 'moves() can be sent to another page');
   const swap = d.moves.filter(m => m.what === 'eq0' && m.phase === 'mix'); assert.ok(swap.length === 2 && swap.every(m => Math.abs(m.at + m.dur - (e.at + 8 * bar)) < .02 && m.audio.dur === .04), 'the hands take 0.17 s up to the downbeat; the sound swaps in 40 ms');
   const x = await set('concrete', 'warehouse-lights'); x.run(125); const bar0 = x.eng.where(125).bar; x.eng.request('extend'); x.run(160); assert.ok(x.moves.some(m => m.what === 'jump') && !x.eng.events.length && x.eng.where(140).bar < bar0, 'an extend jumps back 32 bars');
+});
+
+test('a hand stays on a control it will move again, and lets go for anything else', () => {
+  const J = (x, contact, bHand = 1, m = {}) => ({ m, c: { tip: [x, 0, 0] }, bHand, contact, end: contact + .5 }), j = J(0, 0, 1);
+  assert.equal(staysOn(j, [j], 1, 1, 2), false, 'nothing more to do there');
+  assert.equal(staysOn(j, [j, J(0, 7)], 1, 1, 2), true, 'the next step is known'); assert.equal(staysOn(j, [j, J(9, 4), J(0, 7)], 1, 1, 2), false, 'another control comes first');
+  assert.equal(staysOn(j, [j, J(0, 7), J(5, 1.8, 0)], 1, 1, 2), false, 'the other hand is about to come next to it');
+  const k = J(0, 0, 1, { more: true }); assert.equal(staysOn(k, [k], 1, 4, 2), true, 'more to come, not planned yet'); assert.equal(staysOn(k, [k], 1, 7, 2), false, 'it never came');
 });

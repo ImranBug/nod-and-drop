@@ -565,9 +565,9 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   // back to rest, take over b's pitch, light its SYNC again if it came in at its own tempo (it is the master now), and turn its trim, set to
   // `trim` for the mix, back to its own, in steps of half a dB or less over 16 bars (if a SKIP left no time to set it, it is right after the first).
   function tidy(a, b, free, x1, bpm = clockAt(Infinity).bpm, trim = trimDb(next)) {
-    const p = (d, what, to, at, dur) => mv(d, what, to, at, dur, 'tidy'), own = trimDb(next), n = Math.max(1, Math.ceil(Math.abs(own - trim) / 0.5 - 1e-6));
+    const p = (d, what, to, at, dur, more) => mv(d, what, to, at, dur, 'tidy', { more }), own = trimDb(next), n = Math.max(1, Math.ceil(Math.abs(own - trim) / 0.5 - 1e-6));
     return [p(b, 'pfl', 0, free, 0.1), p(b, 'phones', 0, free + 0.5, 0.4), p(a, 'play', 0, x1 + 0.3, 0.1), p(a, 'echo', 0, x1 + 0.7, 0.1), p(a, 'eq0', 0, x1 + 1.2, 0.45), p(a, 'eq1', 0, x1 + 2.2, 0.3), p(a, 'filter', 0, x1 + 3.1, 0.4), p(a, 'eq2', 0, x1 + 3.6, 0.3),
-      !next.beatless && p(b, 'tempo', bpm / next.an.bpm, x1 + 4.4, 0.4), p(b, 'sync', 1, x1 + 5.3, 0.1), ...Array.from({ length: n }, (_, i) => p(b, 'trim', trim + (own - trim) * (i + 1) / n, x1 + 6.3 + 16 * i / n * 240 / bpm, 0.4)), p(a, 'pfl', 0, x1 + 7, 0.1), p(a, 'phones', 0, x1 + 7.5, 0.4)];   // (a's own cue, if a SKIP cut its tidying short)
+      !next.beatless && p(b, 'tempo', bpm / next.an.bpm, x1 + 4.4, 0.4), p(b, 'sync', 1, x1 + 5.3, 0.1), ...Array.from({ length: n }, (_, i) => p(b, 'trim', trim + (own - trim) * (i + 1) / n, x1 + 6.3 + 16 * i / n * 240 / bpm, 0.4, n > 3 && i < n - 1)), p(a, 'pfl', 0, x1 + 7, 0.1), p(a, 'phones', 0, x1 + 7.5, 0.4)];   // (a's own cue, if a SKIP cut its tidying short)
   }
   // The classic: bring it in, swap the basses on the one, take the old one out. quick (↓, "not this"): in over one bar, swapped hard on bar 2, where the new
   // record's groove starts, and the old one goes over the next bars; its mids stay up from the start, so that it is heard at once.
@@ -686,7 +686,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     const target = Math.min(an.bpm * 1.04, Math.max(an.bpm * 0.96, inLane((next?.an || an).bpm))), to = c + Math.max(-1 / 4, Math.min(1 / 4, target - c));
     // A step that is already late (the page was throttled or busy past the lookahead) is skipped: the players would take it late
     // while the clock counts it on time, and the playing record slid off the beat grid (68 ms, measured, in one hidden-tab set).
-    if (Math.abs(target - c) > 0.01 && (!live || T > ctx.currentTime + 0.05) && commit([mv(lead, 'tempo', to / an.bpm, T, 60 / c, 'ride')], { slack: 0 })) { tempo(to, T); nudged = M; }
+    if (Math.abs(target - c) > 0.01 && (!live || T > ctx.currentTime + 0.05) && commit([mv(lead, 'tempo', to / an.bpm, T, 60 / c, 'ride', { more: Math.abs(target - to) > 0.01 })], { slack: 0 })) { tempo(to, T); nudged = M; }
   }
   function eqRide(M) {                                              // (M: 2 bars ahead) EQ by feel (Dizzy's immersion, Sol Marrow): every 4 bars one mid or high
     const k = M - mix.beat; if (k % 16 !== 8 || k > 4 * mix.L - 16) return;               // band of one deck moves 50-100% of `ride` dB down over a beat, from a

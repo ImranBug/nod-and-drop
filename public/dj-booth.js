@@ -5,6 +5,7 @@
 // then lifts and lets go. Between moves the DJ nods, cues the next track in the headphones, looks at the gear or the room,
 // and reacts to drops and the listener's keys. ?debug records every frame's hands and head in window.__booth.trace.
 
+import { same, staysOn } from '/dj-hands.js';
 import { DJS, STAGE, SCENE_OF, linear, glCanvas, drawScene, drawArms, gpu } from '/dj-booth-gl.js';
 import { vibe } from '/dj-visuals.js';
 
@@ -604,13 +605,16 @@ export function drawBooth(canvas, st) {
     j.contact = at - j.grasp;
   }
   jobs = jobs.filter(j => j.seen === T || hands.some(h => h.job === j));
+  for (const h of hands) if (h.job?.held && h.job.seen !== T) h.job.c = control(S, h.job.m);        // the engine has forgotten that move, the hand is still on its control
   for (const j of jobs.filter(j => j.took == null && T < j.end).sort((x, y) => x.contact - y.contact)) {
     const near = j.c.tip[0] < 0 ? 0 : 1, pref = j.bHand >= 0 ? [j.bHand] : Math.abs(j.c.tip[0]) > 30 ? [near] : [near, 1 - near],   // no reaching across to the far CDJ
-       h = hands[pref.find(k => !hands[k].job) ?? -1];
+       h = hands[pref.find(k => !hands[k].job || hands[k].job.held) ?? -1];
     const from = h || hands[pref[0]], need = j.contact - reach(sub(j.c.tip, from.tip || j.c.tip), j.c.w, from.vt);   // the latest start from where the hand really is
     j.leave = Math.min(j.bLeave ?? j.at - .55, need); j.look = Math.min(j.bLook ?? j.contact - .7, j.leave - .15);
     if (!h || !h.tip || T < j.leave) continue;
-    j.took = T - dt; j.hand = hands.indexOf(h); h.job = j; h.ret = null;
+    j.took = T - dt; j.hand = hands.indexOf(h);
+    if (h.job && same(h.job, j)) Object.assign(j, keep(h), { t0: T - 9, dur: .1, arc: 0, eta: j.contact, touch: T, aim: j.c.tip.slice(), av: [0, 0, 0] });   // the hand is on it already
+    h.job = j; h.ret = null;
   }
   for (const h of hands) { const j = h.job; if (!j || j.touch != null || j.eta - j.contact < .04) continue;   // a new reach, or one the music got ahead of in a page stall: (re)plan it from the hand's place and speed
     const d = sub(j.c.tip, h.tip), dur = Math.max(j.contact - T + dt, quickest(d, h.vt));   // never faster than a hand: a late start means a late contact, and M3 shows it
@@ -623,7 +627,7 @@ export function drawBooth(canvas, st) {
   const fad = j => kindOf(j.m.what) === 'fader';
   const headTo = c => { const dx = c[0] - lastHead[0], dz = c[2] - lastHead[2];            // the head takes ~0.6 of the gaze, the eyes the rest
     return [clamp(.6 * Math.atan2(dx, dz), -LIM.yaw, LIM.yaw), clamp(.55 * Math.atan2(lastHead[1] - c[1], Math.hypot(dx, dz)), -LIM.up, LIM.down)]; };
-  const eyes = jobs.filter(j => j.look != null && T >= j.look && T < Math.min(j.contact + .05, j.end)).sort((x, y) => fad(x) - fad(y) || x.contact - y.contact), lj = eyes[0];
+  const eyes = jobs.filter(j => !(fad(j) && hands.some(h => h.job?.held && same(h.job, j))) && j.look != null && T >= j.look && T < Math.min(j.contact + .05, j.end)).sort((x, y) => fad(x) - fad(y) || x.contact - y.contact), lj = eyes[0];
   const pair = eyes.filter(j => fad(j) === fad(lj) && j.contact - lj.contact < .65 && len(sub([...headTo(j.c.tip), 0], [...headTo(lj.c.tip), 0])) < .26);     // two controls worked together (a bass swap): the head points between them, the eyes flick
   let lookX = 0, lookDown = .3 + HUNCH * .025 - EYESUP * .38, smile = LK.smile, brow = -HUNCH * .03 + EYESUP * .3, open = 0, roll = swayX * .012 + circle * .05, lid = ROLL * .3, aim = null;
   if (lj) { const c = pair.reduce((o, j) => add(o, mul(j.c.tip, 1 / pair.length)), [0, 0, 0]); lookX = lj.c.tip[0]; lookDown = .42; brow = .15; lid = 0; aim = headTo(c); aim.id = pair.map(j => j.id).join(); }
@@ -713,7 +717,8 @@ export function drawBooth(canvas, st) {
     if (!f.p) { f.p = F0[0].slice(); Object.assign(h, { tip: f.p, dir: F0[1], back: F0[3], off: FLAT, curl: goal[4], ret: { t0: -9, dur: .1, ...keep({ tip: f.p, dir: F0[1], back: F0[3], off: FLAT, curl: goal[4] }) } }); [f.d, f.b, f.o, f.q] = goal.slice(1).map(x => x.slice()); }
     follow(f.p, v.p, goal[0], 7, dt);                      // the free hand: always running, and capped, so dancing stays inside M1 and M2 and a hand that lets go has a steady place to go
     [f.d, f.b, f.o, f.q].forEach((x, n) => x.forEach((_, k) => spring(x, v[n], k, goal[n + 1][k], 8, dt)));
-    if (j && T > j.end) { h.job = null; h.ret = { t0: T - dt, ...keep(h), dur: Math.max(.3, quickest(sub(f.p, h.tip), h.vt) * 1.6) }; }
+    if (j) j.held = T > j.end && staysOn(j, jobs, i, T, 240 / (+S.beat.bpm || 125)) && !(S._drop > 0 && !jobs.some(o => o.took == null && o.bHand === i && o.contact - T < 3));   // (a drop is danced with both hands)
+    if (j && T > j.end && !j.held) { h.job = null; h.ret = { t0: T - dt, ...keep(h), dur: Math.max(.3, quickest(sub(f.p, h.tip), h.vt) * 1.6) }; }
     const was = h.tip;
     const go = (o, to, s, t, dur, up) => { const u = clamp(t / dur), k = t * (1 - u) ** 3 * (1 + 3 * u); h.tip = lerp3(o.p0, to[0], s).map((x, n) => x + o.v0[n] * k + (n === 1 ? up : 0)); h.dir = nrm(lerp3(o.d0, to[1], s)); h.back = lerp3(o.b0, to[2], s); h.off = lerp3(o.o0, to[3], s); h.curl = lerp3(o.q0, to[4], s); };   // all of the hand goes on one minimum-jerk s, carrying its speed at the start
     if (h.job) {

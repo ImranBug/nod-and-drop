@@ -98,3 +98,13 @@ export function planHands(moves, { beat = .48, slack = 16, now = -Infinity } = {
   hands.forEach((L, h) => L.forEach((j, i) => { if (j.m.look != null && j.m.look < now) return; j.m.leave = leaveFrom(i ? L[i - 1].p : REST[h], j); j.m.look = lookOf(j, j.m.leave); }));   // (a committed move whose eyes have gone keeps its times)
   return out.sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b));
 }
+
+// Does hand i stay on the control its job j is done with? Yes while its next job is on the same one (a tempo ridden in small steps, an EQ dip and back, an echo on and off),
+// or while j.m.more says a next step is coming that isn't planned yet (3 bars at most); no when its next job is elsewhere, or when the other hand is about to come there.
+// Jobs, as the booth keeps them: { m, c: { tip }, bHand, took, leave, contact, end }, times on T's clock.
+export const same = (j, o) => Math.hypot(...j.c.tip.map((v, k) => v - o.c.tip[k])) < 1;
+export function staysOn(j, jobs, i, T, bar) {
+  const todo = jobs.filter(o => o !== j && o.took == null && o.end > T), next = todo.filter(o => o.bHand === i).sort((a, b) => a.contact - b.contact)[0];
+  if (todo.some(o => o.bHand === 1 - i && Math.hypot(...j.c.tip.map((v, k) => v - o.c.tip[k])) < 7 && (o.leave ?? o.contact - .5) - T < .6)) return false;
+  return next ? same(j, next) : !!j.m.more && T < j.end + 3 * bar;
+}
