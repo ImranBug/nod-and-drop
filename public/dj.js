@@ -1,4 +1,4 @@
-// The AI DJ page: the start screen, the set and what follows it. Real records on two decks (dj-engine.js), the next record from the listener's
+// The Nod & Drop page: the start screen, the set and what follows it. Real records on two decks (dj-engine.js), the next record from the listener's
 // taste (dj-taste.js), steered by keys and, if wanted, the camera (dj-camera.js). Astra, when switched on, only advises in the background.
 import { counted, together } from '/people.js';
 import { djWindow, barFace, FACE, settle } from '/eyes.js';
@@ -374,9 +374,9 @@ function paintNext() {
   $('nextWhen').textContent = m ? 'mixing in now' : !nx?.buffer ? (nx?.here < 1 && nx.here != null ? `downloading, ${Math.floor(nx.here * 100)}%` : 'getting it ready') : secs < 2 ? 'now' : secs < 90 ? `in ${secs} s` : `in ${Math.round(secs / 60)} min`;
 }
 function nowPlaying() {
-  const t = live() ? eng?.lead : null; $('who').textContent = DJS[avatar].name; document.title = t ? `${called(t)} · AI DJ` : 'AI DJ'; if (!t) return $('track').replaceChildren();
+  const t = live() ? eng?.lead : null; $('who').textContent = DJS[avatar].name; document.title = t ? `${called(t)} · Nod & Drop` : 'Nod & Drop'; if (!t) return $('track').replaceChildren();
   const artist = byOf(t), title = called(t); $('track').replaceChildren(...(artist ? [el('span', artist), ' '] : []), el('b', title), ' ', el('span', t.genre, 'genre'));
-  if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: artist ?? 'AI DJ', album: t.genre });
+  if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: artist ?? 'Nod & Drop', album: t.genre });
 }
 setInterval(() => {                                                      // once a second
   if (!live() || !eng.lead?.an) return; const now = Date.now(); if (pausedAt) { lastTick = now; awayAt = 0; return; }   // paused time is not listening time

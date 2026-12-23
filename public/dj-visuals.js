@@ -497,7 +497,7 @@ function caption(st, words, dpr) {
   if (key === txKey) return; txKey = key;
   const c = txCanvas, w = c.width = Math.min(st.W, 1300 * dpr), h = c.height = 150 * dpr, g = c.getContext('2d');
   g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 14 * dpr;
-  const font = (wt, px) => `${wt} ${px * dpr}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const font = (wt, px) => `${wt} ${px * dpr}px "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif`;
   if (words[0] === 'next') {
     g.font = font(500, 15); g.fillStyle = 'rgba(235,238,248,.9)';
     g.fillText(`Up next  ·  ${words[1]}${words[2] ? `  ·  in ${words[2]} bars` : ''}`, w / 2, h * .55);
@@ -627,5 +627,5 @@ function draw2D(canvas, st) {
     g2.strokeStyle = `rgba(${r},${g},${b},${(.5 * z).toFixed(3)})`; g2.lineWidth = (1 + 3 * z) * (st.dpr || 1);
     g2.beginPath(); g2.arc(W / 2, H / 2, R * z, 0, Math.PI * 2); g2.stroke();
   }
-  if (st.mixing) { g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.font = `${20 * (st.dpr || 1)}px system-ui, sans-serif`; g2.fillText(`Mixing into ${st.mixing.toName || ''}`, W / 2, H * .7); }
+  if (st.mixing) { g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.font = `${20 * (st.dpr || 1)}px "Familjen Grotesk", system-ui, sans-serif`; g2.fillText(`Mixing into ${st.mixing.toName || ''}`, W / 2, H * .7); }
 }

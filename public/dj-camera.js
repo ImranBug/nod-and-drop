@@ -95,7 +95,7 @@ export function createCamera({ on, beat, sign, pumped, seeing, lost }) {
   // The fingers as lines, and above each hand what it says and whether that has counted yet.
   const FINGERS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
   function drawHands(cv, k) {
-    const g = cv.getContext('2d'); g.lineWidth = 2; g.lineJoin = 'round'; g.font = '600 24px "Avenir Next", system-ui, sans-serif'; g.textAlign = 'center';
+    const g = cv.getContext('2d'); g.lineWidth = 2; g.lineJoin = 'round'; g.font = '600 24px "Familjen Grotesk", system-ui, sans-serif'; g.textAlign = 'center';
     for (const { lm, sign: s } of hands) {
       const at = lm.map(([x, y]) => [cv.width - x * k, y * k]), col = s ? '#ffc93c' : '#eba06c'; g.strokeStyle = g.fillStyle = col;
       for (const f of FINGERS) { g.beginPath(); f.forEach((i, n) => (n ? g.lineTo(...at[i]) : g.moveTo(...at[i]))); g.stroke(); }

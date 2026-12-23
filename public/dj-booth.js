@@ -10,7 +10,7 @@ import { DJS, STAGE, SCENE_OF, linear, glCanvas, drawScene, drawArms, gpu } from
 import { vibe } from '/dj-visuals.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const FONT = '"Familjen Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
 const HUE = { house: 28, minimal: 46, dub: 200, techno: 215, melodic: 268, acid: 88, trance: 190, psy: 292, darkpsy: 2 };
 const DECK = ['#3ab4ff', '#ff6aa8'];                     // deck 1 / deck 2 accent colours, as on the screens
 // the 2D fallback's figure, from a DJ's look (skin is shadow / base / lit)

@@ -1,4 +1,4 @@
-// The AI DJ's local server: the page, the records, the stored sets, and Astra with its key and budget (off unless the listener turns it on).
+// The local server of Nod & Drop: the page, the records, the stored sets, and Astra with its key and budget (off unless the listener turns it on).
 // Run: npm start  ->  http://localhost:5310
 import http from 'node:http';
 import fs from 'node:fs';
@@ -199,5 +199,5 @@ http.createServer({ requestTimeout: 30_000, headersTimeout: 10_000, maxHeaderSiz
     res.end(JSON.stringify({ error: e.status ? e.message : 'Something went wrong. The details are in the window where the app was started.', ...status() }));
   }
 }).on('error', e => {
-  if (e.code !== 'EADDRINUSE') throw e; console.error(`The AI DJ is already running, or another program uses port ${PORT}: open http://localhost:${PORT}`); process.exit(1);
-}).listen(PORT, '127.0.0.1', () => console.log(`AI DJ: http://localhost:${PORT}  (spent $${status().spent?.toFixed(2) ?? '?'} of $${CAP})`));
+  if (e.code !== 'EADDRINUSE') throw e; console.error(`Nod & Drop is already running, or another program uses port ${PORT}: open http://localhost:${PORT}`); process.exit(1);
+}).listen(PORT, '127.0.0.1', () => console.log(`Nod & Drop: http://localhost:${PORT}  (spent $${status().spent?.toFixed(2) ?? '?'} of $${CAP})`));
