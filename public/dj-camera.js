@@ -12,7 +12,7 @@ const HAND_GAP = { idle: 250, busy: 65 };                                // ms b
 // on(): true while the readings count (a set plays and is not paused). beat(): { bpm, phase }. sign({ sign, both }): a hand sign was made.
 // lost(): the camera went away by itself. pumped(): raised hands move on the beat. seeing(face): a reading in words.
 export function createCamera({ on, beat, sign, pumped, seeing, lost }) {
-  let stream = null, turn = 0, frame = 0, people = [], hands = [], signs = createGestures(), beating = false, pinned = null, painted = 0;
+  let stream = null, turn = 0, frame = 0, people = [], hands = [], signs = createGestures(), beating = false, pinned = null, painted = 0, worded = 0;
   let facer = null, faceBusy = false, faceAt = 0, signer = null, look = { at: 0, side: 0, busy: false, found: [[], []] };
   const shown = () => !$('panel').hidden && $('camPanel').open;
 
@@ -120,7 +120,8 @@ export function createCamera({ on, beat, sign, pumped, seeing, lost }) {
     const P = i => p.pts[i], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [e1, e2, m1, m2] = [P(33), P(263), P(61), P(291)];
     crop($('zEyes'), (e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2 - gap(e1, e2) * 0.08, gap(e1, e2) * 1.45, EYE_IDS, [p]);
     crop($('zMouth'), (m1[0] + m2[0]) / 2, (m1[1] + m2[1]) / 2, gap(m1, m2) * 1.9, LIP_IDS, [p]);
-    [...$('reads').children].forEach((d, i) => { const [, bar, text] = READS[i]; d.querySelector('i').style.width = pct(Math.max(0, Math.min(1, bar(p.s, p)))); d.querySelector('output').textContent = text(p.s, p); });
+    const words = now - worded > 400; if (words) worded = now;            // the bars follow at once, the words 2 or 3 times a second: they can be read then
+    [...$('reads').children].forEach((d, i) => { const [, bar, text] = READS[i]; d.querySelector('i').style.width = pct(Math.max(0, Math.min(1, bar(p.s, p)))); if (words) d.querySelector('output').textContent = text(p.s, p); });
     $('lastRead').textContent = p.face ? `Last 15 seconds: ${seeing(p.face)}` : '';
   }
 
