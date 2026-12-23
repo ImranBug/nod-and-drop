@@ -32,7 +32,7 @@ To add your own, put audio files in `crate/`, named `Artist - Title (style).mp3`
 - `public/dj-booth.js`, `dj-booth-gl.js`, `dj-hands.js`: the DJ and the decks, drawn in WebGL, with hands that move the controls the mix is using
 - `public/dj-mine.js`: DJs you make, and your own songs, kept in your browser
 - `public/dj-camera.js`: optional camera control. Pictures are never saved or sent
-- `server.mjs`: a small local server; `site.mjs` builds the public version without one (needs ffmpeg)
+- `server.mjs`: a small local server; `site.mjs` builds the public version without one (needs ffmpeg). A file `site.env` with `FEEDBACK_TO=you@example.com` adds the feedback button
 
 No framework and no bundler. Some comments mention planning notes (`research/`, `DJ-PLAN`) that are not in this repository.
 

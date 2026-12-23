@@ -3,7 +3,8 @@
 //   npm run site        (needs ffmpeg; the first time about 5 minutes, later only new records are encoded)
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { createHash } from 'node:crypto'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util';
 import { crateList, CRATE_DIR } from './crate.mjs';
-const ROOT = import.meta.dirname, OUT = path.join(ROOT, 'site'), run = promisify(execFile), read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')), URL_ = 'https://nodanddrop.pagelume.com', OLD = ['nodanddrop.imranbughio.com', 'dj.imranbughio.com'];
+const ROOT = import.meta.dirname, OUT = path.join(ROOT, 'site'), run = promisify(execFile), read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')), URL_ = 'https://nodanddrop.pagelume.com', OLD = ['nodanddrop.imranbughio.com', 'dj.imranbughio.com'],
+  MAIL = /^FEEDBACK_TO=(\S+@\S+)$/m.exec(fs.existsSync(path.join(ROOT, 'site.env')) ? fs.readFileSync(path.join(ROOT, 'site.env'), 'utf8') : '')?.[1];   // your own address, for the feedback button; without it there is none
 export const mayShare = credit => !credit || (/^CC BY(?!.*ND)/.test(credit.licence ?? '') && /^https:/.test(credit.page ?? ''));   // no credit in the sidecar: generated for this project
 export const licenceUrl = text => { const [, kind, v, land] = /^CC (BY(?:-NC)?(?:-SA)?) ([\d.]+)(?: ([A-Z]{2}))?$/.exec(text); return `https://creativecommons.org/licenses/${kind.toLowerCase()}/${v}/${land ? land.toLowerCase() + '/' : ''}`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`dj.html changed: ${a}`); return s.replace(a, () => b); };
@@ -32,10 +33,10 @@ async function build() {
 
   const about = 'Nod & Drop is a DJ in your browser. Real dance records, mixed live, and it takes requests: harder, calmer, more like this. Free.';
   let h = fs.readFileSync(path.join(ROOT, 'public/dj.html'), 'utf8');
-  h = swap(h, '<title>Nod &amp; Drop</title>', `<title>Nod &amp; Drop: the DJ that takes requests</title><meta name="description" content="${esc(about)}"><meta name="mtl-public"><link rel="canonical" href="${URL_}/">
+  h = swap(h, '<title>Nod &amp; Drop</title>', `<title>Nod &amp; Drop: the DJ that takes requests</title><meta name="description" content="${esc(about)}"><meta name="mtl-public">${MAIL ? `<meta name="mtl-mail" content="${esc(MAIL)}">` : ''}<link rel="canonical" href="${URL_}/">
 <meta property="og:title" content="Nod &amp; Drop"><meta property="og:site_name" content="Nod &amp; Drop"><meta property="og:description" content="${esc(about)}"><meta property="og:type" content="website"><meta property="og:url" content="${URL_}/"><meta property="og:image" content="${URL_}/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <script defer src="/_vercel/insights/script.js"></script>`);
-  h = swap(h, 'You can make your own.</p>', 'You can make your own.</p>\n          <p class="soft"><a href="/credits.html">Music and credits</a>. Visits and plays are counted without cookies or names.</p>');
+  h = swap(h, 'You can make your own.</p>', 'You can make your own.</p>\n          <p class="soft"><a href="/credits.html">Music and credits</a>. Visits, listening time and the features used are counted, without cookies or names.</p>');
   fs.writeFileSync(path.join(OUT, 'index.html'), h);
 
   const real = go.filter(t => t.side.credit).map(t => t.side.credit).sort((a, b) => a.artist.localeCompare(b.artist));

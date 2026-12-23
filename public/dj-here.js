@@ -1,11 +1,18 @@
 // The public site has no server of its own: what server.mjs does on the owner's computer happens here, in the visitor's browser. site.mjs marks its page with
 // <meta name="mtl-public">; without that mark none of this is used. Sets and the DJ brain are kept in IndexedDB; a browser that can't keep them just forgets.
-import { store } from './dj-mine.js'; import { DJS } from './dj-booth-gl.js';
+import { passed, span } from './dj-setup.js'; import { store } from './dj-mine.js'; import { DJS } from './dj-booth-gl.js';
 export const PUBLIC = !!globalThis.document?.querySelector('meta[name=mtl-public]'), KEEP = 30;
 
 // Counting (Vercel Web Analytics): page visits and the few events below, without cookies and without names the visitor typed.
 if (PUBLIC) window.va ??= (...a) => { (window.vaq ??= []).push(a); };
 export const count = (name, data) => { if (PUBLIC) window.va('event', { name, data }); };
+const used = new Set(); export const tally = feature => { if (!feature || used.has(feature)) return; used.add(feature); count('Feature used', { feature }); };   // once a visit: who uses what, not how often
+// Time: minutes of music heard, told as each mark is passed (a page that is killed says nothing at the end), and how long the visit was, when it ends.
+let heardMin = 0, left = false; export const heard = min => { for (const minutes of passed(heardMin, heardMin += min)) count('Listened', { minutes }); };
+if (PUBLIC) addEventListener('pagehide', () => { if (!left) count('Visit ended', { length: span(performance.now() / 1000), played: heardMin > 0 }); left = true; });
+// Feedback goes by mail. The address is in the public page only (site.mjs), so a copy of this project does not write to its author.
+const mail = globalThis.document?.querySelector('meta[name=mtl-mail]')?.content;
+if (mail) for (const a of document.querySelectorAll('.say')) { a.hidden = false; a.href = `mailto:${mail}?subject=${encodeURIComponent('Nod & Drop feedback')}`; a.addEventListener('click', () => { tally('Send feedback'); a.textContent = `Write to ${mail}`; }); }   // the address shows too: not every computer has a mail program
 
 const sets = (mode, f) => store(mode, f, 'sets').catch(() => null), pad = n => String(n).padStart(2, '0');
 const newId = (t = new Date()) => `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}-${crypto.randomUUID().slice(0, 4)}`;

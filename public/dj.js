@@ -12,7 +12,7 @@ import { drawVisuals, pace } from '/dj-visuals.js';
 import { drawBooth } from '/dj-booth.js';
 import { DJS, STAGE } from '/dj-booth-gl.js';
 import { readDJs, personaOf, figureOf, recordOf, songsFirst, allSongs, createMaker } from '/dj-mine.js';
-import { PUBLIC, here, count } from '/dj-here.js';
+import { PUBLIC, here, count, tally, heard } from '/dj-here.js';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -131,8 +131,9 @@ function remember(list, p, w, tag) {
   mind[list].push({ p: { ...p }, w, tag }); if (mind[list].length > 40) mind[list].shift();
 }
 // UP: more like this. NEXT: good, but move on. DOWN: not this, get out of it. SKIP: out now. HARDER, CALMER: about the moment, not the record.
+const STEERS = { UP: 'More like this', NEXT: 'Next', DOWN: 'Not this', SKIP: 'Skip now', HARDER: 'Harder', CALMER: 'Calmer' };
 function press(key, sign = '') {
-  if (!live()) return; if (pausedAt) return tell('Paused. Press Carry on first.');
+  if (!live()) return; tally(STEERS[key]); if (pausedAt) return tell('Paused. Press Carry on first.');
   const set = S, P = pointNow(), lead = eng.lead, w = eng.where(), now = Date.now(), bar = eng.beat().bar, m = eng.mixing, say = text => tell(sign + text);
   if (key === 'DOWN' && performance.now() - set.lastDown < 120000) key = 'SKIP';                 // two "not this" in two minutes: get out now
   const energy = key === 'HARDER' ? 1 : key === 'CALMER' ? -1 : 0, no = key === 'DOWN' || key === 'SKIP';
@@ -388,7 +389,7 @@ setInterval(() => {                                                      // once
   awayAt = document.hidden || !document.hasFocus() ? awayAt || now : 0; if (awayAt && now - awayAt >= 120000) autoWork = true;
   setWorking(($('working').checked || autoWork) && eng.beat().bar >= S.workOffBar);
   eng.montageOK = !working && (style === 'mix' || now - S.lastUpRight < 240000);   // Dizzy's montage: in a lane only for 4 min after ↑ or →
-  taste.tick((now - lastTick) / 60000); lastTick = now;
+  taste.tick((now - lastTick) / 60000); heard((now - lastTick) / 60000); lastTick = now;
 }, 1000);
 function setWorking(on) {
   if (on === working) return; working = eng.calm = on; $('workChip').hidden = !on;
@@ -444,13 +445,13 @@ async function start() {
   }
 }
 function begin(set, first) {
-  set.state = 'playing'; set.startedAt = lastTick = Date.now(); set.t0 = ctx.currentTime; set.segStart = performance.now() / 1000; taste.newSet(); started(first); keep('mtlOpen', first.id);
+  tally(`Style: ${style}`); set.state = 'playing'; set.startedAt = lastTick = Date.now(); set.t0 = ctx.currentTime; set.segStart = performance.now() / 1000; taste.newSet(); started(first); keep('mtlOpen', first.id);
   note(null); document.querySelector('.keys').inert = false; mediaKeys(); nowPlaying(); pickNext(); voice('start'); sessionOf(set).catch(() => {});
   $('drift').replaceChildren(el('option', 'Choose a record'), ...crate.map(t => { const o = el('option', `${t.title} · ${t.genre} · ${Math.round(t.bpm)} BPM`); o.value = t.id; return o; }));
   if ($('camWant').checked && !(working && $('camOff').checked)) cameraOn();
   wake(null, 10000);                                                     // the buttons could not be used until now: time to see them
 }
-function cancel(why) { S = null; eng?.stop(); note(null); homeAgain(typeof why === 'string' ? why : ''); $('start').focus(); }     // a set that has not begun
+function cancel(why) { if (typeof why === 'string') count('Could not play'); S = null; eng?.stop(); note(null); homeAgain(typeof why === 'string' ? why : ''); $('start').focus(); }     // a set that has not begun
 // One more record, a calm one, and then the end screen. During a mix the record coming in is the last one.
 function lastRecord() {
   if (S?.state !== 'playing') return; if (pausedAt) pause();
@@ -617,11 +618,17 @@ addEventListener('keydown', e => {
   if (!S || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && !$('panel').hidden) return closePanel();
   const key = STEER[e.code] ?? { '-': 'CALMER', '_': 'CALMER', '−': 'CALMER', '+': 'HARDER', '=': 'HARDER' }[e.key]; if (!(key || LETTERS[e.code]) || needs(e.target, e.code)) return;
-  e.preventDefault(); if (e.repeat) return; if (key) press(key); else if (live()) toggles[LETTERS[e.code]]();
+  e.preventDefault(); if (e.repeat) return; if (key) press(key); else if (live()) { tally(NAMED[`${LETTERS[e.code]}Btn`]); toggles[LETTERS[e.code]](); }
 });
 // A control used with the mouse must not keep the keys: let go of it once it has done its job.
 $('set').addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a?.matches('button, input, summary') && !a.matches(':focus-visible')) a.blur(); }));
 $('set').addEventListener('change', e => { if (!e.target.matches(':focus-visible')) e.target.blur(); });
+
+// ---------- what gets used (counted on the public site only) ----------
+const NAMED = { pauseBtn: 'Pause', moreBtn: 'More', viewBtn: 'Booth or animation', fullBtn: 'Full screen', camBtn: 'Camera button', lastBtn: 'One last record', stopBtn: 'Stop now', homeBtn: 'Back to the DJs', setupBtn: 'Hear the styles', editDJ: 'Edit a DJ', again: 'Play another set' };
+document.addEventListener('click', e => tally(NAMED[e.target.closest?.('button')?.id]), true);
+for (const [id, name] of [['taste', 'Your taste'], ['camPanel', 'Camera panel'], ['desk', 'DJ desk']]) $(id).addEventListener('toggle', () => { if ($(id).open) tally(name); });
+for (const [id, name] of [['working', 'Keep it steady'], ['camWant', 'Use my camera'], ['songFiles', 'Add songs']]) $(id).addEventListener('change', e => { if (e.target.type === 'file' || e.target.checked) tally(name); });
 
 // ---------- the DJ desk: the same functions the DJ uses ----------
 const desk = (did, f) => { if (S?.state !== 'playing' || pausedAt) return tell(pausedAt ? 'Paused. Press Carry on first.' : 'This is the last record.'); f(); S.keyBar = eng.beat().bar; S.asked = did.did !== 'extend'; S.presses.push({ key: 'DESK', at: clock(), seg: S.seg, ...did }); paintNext(); };

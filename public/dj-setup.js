@@ -76,3 +76,6 @@ export async function initSetup({ taste, changed, choose }) {
   if (a && !localStorage.mtlTaste && a.up.length + a.down.length) await list().then(l => { seed(taste, a, l); changed(); }, () => {});
   if (document.body.classList.contains('new')) await open();
 }
+
+// for the counting in dj-here.js: the marks of listening time between two moments, and how long a visit was
+export const passed = (before, after) => [1, 5, 15, 30, 60, 120, 240].filter(m => before < m && after >= m), span = s => (s < 10 ? 'under 10 s' : s < 60 ? '10 to 60 s' : s < 300 ? '1 to 5 min' : s < 900 ? '5 to 15 min' : s < 3600 ? '15 to 60 min' : 'over 1 h');

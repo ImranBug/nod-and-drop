@@ -1,12 +1,17 @@
 // The setup for new listeners (public/dj-setup.js): the cookie, what the answers mean, the seeding, and no emoji. No audio, no browser.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { parseSetup, setupCookie, suggest, seed, keep } from '../public/dj-setup.js';
+import { parseSetup, setupCookie, suggest, seed, keep, passed, span } from '../public/dj-setup.js';
 import { createTaste, roleOf, warmStart, W } from '../public/dj-taste.js';
 import { FAMILY } from '../public/dj-engine.js'; import { mayShare, licenceUrl } from '../site.mjs';
 
 const at = f => new URL(`../${f}`, import.meta.url), S = JSON.parse(fs.readFileSync(at('public/samples/samples.json'))), of = k => S.find(t => t.key === k);
 const C = fs.readdirSync(at('crate/')).filter(f => f.endsWith('.json')).map(f => ({ id: f.slice(0, -5), ...JSON.parse(fs.readFileSync(at(`crate/${encodeURIComponent(f)}`))) })).map(t => ({ ...t, own: !t.title, bpm: t.measured?.bpm ?? t.bpm }));
 const cookie = a => setupCookie(a).split(';')[0], put = text => `mtl_setup=${encodeURIComponent(text)}`;
+
+test('counting: every mark of listening time is told once, also when a sleeping page jumps over some', () => {
+  assert.deepEqual([passed(0, .9), passed(.9, 1), passed(1, 1.1), passed(4.9, 31)], [[], [1], [], [5, 15, 30]]);
+  assert.deepEqual([3, 10, 299, 300, 9999].map(span), ['under 10 s', '10 to 60 s', '1 to 5 min', '5 to 15 min', 'over 1 h']);
+});
 
 test('the setup cookie: a round trip, under 1 KB with every sample in it, and only known values come out', () => {
   const a = { style: 'psy', up: ['goa', 'fullon'], down: ['acid'], work: true };
