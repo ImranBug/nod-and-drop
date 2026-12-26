@@ -14,7 +14,7 @@ import { kickFront, kPower } from '../public/dj-sound.js'; import { openLedger, 
 
 const ROOT = path.join(import.meta.dirname, '..'), LEDGER = path.join(ROOT, 'ledger.jsonl'), argv = process.argv.slice(2), flag = f => argv.includes(f), opt = f => argv.includes(f) ? argv[argv.indexOf(f) + 1] : null;
 const [mode] = argv, out = argv[1] && !argv[1].startsWith('--') ? path.resolve(argv[1]) : path.join(os.tmpdir(), 'ear'), EAR_LINE = +(process.env.EAR_LINE || 0.80), RUN_CAP = 0.25;
-// One pair per blend family (the incoming record's FAMILY picks the RECIPE) and the cut. Add E's cut kinds with --pairs a:b:kind.
+// One pair per blend family and the cut. Add E's cut kinds with --pairs a:b:kind.
 export const EAR_PAIRS = [...PAIRS, ['undertow', 'basement-loop', 'blend'], ['assembly-line', 'undertow', 'blend'], ['warehouse-lights', 'acid-rain', 'blend'],
   ['basement-loop', 'tiny-machines', 'blend'], ['foundry', 'northern-light', 'blend'], ['pressure', 'night-forest', 'blend'],
   ['concrete', 'warehouse-lights', 'quick'], ['forest-spiral', 'mantra', 'quick'], ['undertow', 'basement-loop', 'quick'], ['concrete', 'warehouse-lights', 'short'], ['glass-rivers', 'night-shift', 'short']];   // and the keys: DOWN, and RIGHT's half length
@@ -96,7 +96,7 @@ export function gates({ beats, full, soloA, soloB, sum: both, start, moves = nul
     const bt = beats.map(b => b[0]).filter(t => t >= start - 2 * bar && t < end + 2 * bar), lowOf = x => beats.map(([t], i) => i + 1 < beats.length ? sum(x.low, t, beats[i + 1][0]) : 0);
     const la = lowOf(soloA), lb = lowOf(soloB), p90 = a => { const s = a.filter(v => v > 0).sort((x, y) => x - y); return s[Math.floor(s.length * 0.9)] || 0; }, ra = p90(la) * 10 ** -1.2, rb = p90(lb) * 10 ** -1.2;
     const bothLow = beats.map(([t], i) => t >= bt[0] && t <= bt.at(-1) && la[i] > ra && lb[i] > rb), nBoth = bothLow.filter(Boolean).length;
-    const swap = Math.max(0, ...moves.filter(m => m.deck === 1 - from && m.what === 'eq0' && m.to === 0 && m.at >= start - 0.5 && m.at <= end).map(m => m.dur));
+    const swap = Math.max(0, ...moves.filter(m => m.deck === 1 - from && m.what === 'eq0' && m.to >= 0 && m.at >= start - 0.5 && m.at <= end).map(m => m.dur));
     Object.assign(local, { lowsOverlap_s: +(nBoth * bd).toFixed(2), swap_s: +swap.toFixed(2) });
     if (nBoth * bd > swap + bd + 1e-3) add('lows', beats[bothLow.indexOf(true)][0], `both low ends up for ${(nBoth * bd).toFixed(1)} s; the recipe's swap takes ${swap.toFixed(2)} s`);
   }
@@ -182,7 +182,7 @@ async function transitions() {
     const g = gates({ ...r, beats: r.info.beats, start: r.info.start, moves: r.info.moves, info: { ...r.info, quick: kind === 'quick' } });
     Object.assign(e, { local: g.local, reasons: g.reasons.map(x => `${x.gate} @${x.t}s: ${x.detail}`), pass: !g.reasons.length });
     const bar = 240 / r.info.bpm; e.clip = { from: +(r.info.start - 4 * bar).toFixed(2), to: +(g.local.end + 4 * bar).toFixed(2) };
-    const swap = r.info.moves.find(m => m.deck !== r.info.from && m.what === 'eq0' && m.to === 0 && m.at >= r.info.start - 0.5)?.at ?? r.info.start; e.ab = { from: +(swap - 12).toFixed(2), to: +(swap + 12).toFixed(2) };
+    const swap = r.info.moves.find(m => m.deck !== r.info.from && m.what === 'eq0' && m.to >= 0 && m.at >= r.info.start - 0.5)?.at ?? r.info.start; e.ab = { from: +(swap - 12).toFixed(2), to: +(swap + 12).toFixed(2) };
     clip(path.join(out, `${name}.wav`), e.ab.from, 24, path.join(out, `${name}.ab.mp3`));
     report.push(e); console.log(`${String(Math.round((Date.now() - t0) / 1000)).padStart(4)}s ${name} ${e.pass ? 'pass' : 'FAIL'}`, JSON.stringify(g.local), e.reasons.join(' | '));
   }

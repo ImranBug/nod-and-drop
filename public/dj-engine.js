@@ -59,24 +59,24 @@ const lerp = (a, b, f) => Object.fromEntries(KEYS.map(k => [k, a[k] + (b[k] - a[
 export const blend = lerp;
 
 // Mixing styles as parameter sets (research/dj-craft.md §7): one per DJ. bpm: tempo lane; stick: how much
-// the pick stays near in style; blend: blend bars; cut: share of mixes done as cuts; play: share of a record's groove played before
-// the mix-out; key: key strictness; risk: exploration; ride: EQ riding in dB during blends; bd: one mix in 3 may be a drop mix, not one in 4; arc:
+// the pick stays near in style; blend: blend bars; play: share of a record's groove played before
+// the mix-out; key: key strictness; risk: exploration; arc:
 // [minute, energy] points of the first hour or so: a calm start, a first peak near minute 20, a breath, a higher peak; favor: knob leanings that seed mind.pref; fx: the rates of the decorative
 // moves [low kills per 16-bar phrase, echo throws per 10 min, loop rolls per record, teases per main break].
 export const PERSONA = {
   // The General DJ: at home at any tempo, the blend length of the style playing (no `blend`), a bit of everything.
-  general:     { bpm: [100, 180], stick: .7,  cut: .08, play: .65, key: .5,  risk: .3,  arc: [[0, 1.5], [10, 3], [22, 4.5], [30, 3.2], [45, 5], [54, 4], [60, 3]], fx: [.06, .5, .2, .1], favor: {} },
-  otto:     { bpm: [126, 134], stick: .5,  blend: 16, cut: .15, play: .5,  key: .4,  risk: .45, arc: [[0, 2], [8, 3.2], [18, 4.6], [26, 3.6], [42, 5], [50, 4.2], [58, 3.2]], fx: [.1, .8, .3, .15], favor: { perc: .5, hats: .5, swing: .3, bass: .3 } },
-  nova:   { bpm: [130, 145], stick: .9,  blend: 32, cut: .05, play: .8,  key: .5,  risk: .15, arc: [[0, 1.5], [12, 3], [24, 4.5], [32, 3.6], [46, 5], [54, 5], [60, 3]], fx: [.06, .4, .2, 0], favor: { acid: .5, rumble: .5, mood: -.5, pad: -.4, arp: -.4 } },
-  ruby:      { bpm: [132, 150], stick: .75, blend: 16, cut: .15, play: .6,  key: .3,  risk: .45, arc: [[0, 2], [7, 3.4], [18, 4.7], [24, 3.8], [36, 5], [42, 4], [52, 5], [58, 3.4]], fx: [.15, 1, .5, .15], favor: { acid: .4, drive: .5, bright: .3, mood: .3 } },
-  elio:       { bpm: [128, 140], stick: .85, blend: 32, cut: .05, play: .7,  key: .85, risk: .2,  bd: true, arc: [[0, 1.5], [10, 3], [20, 4.6], [28, 2.8], [45, 5], [55, 3]], fx: [.03, .8, .3, .1], favor: { arp: .5, pad: .5, mood: .5, bright: .4 } },
-  kai:      { bpm: [136, 146], stick: .95, blend: 16, cut: .04, play: .8,  key: .75, risk: .25, arc: [[0, 1.5], [12, 3], [25, 4.5], [33, 3.4], [50, 5], [60, 3]], fx: [.08, .4, .2, 0], favor: { roll: .5, arp: .3, acid: .3, mood: .3 } },
-  bodo:    { bpm: [138, 145], stick: .75, blend: 16, cut: .25, play: .55, key: .5,  risk: .55, arc: [[0, 2], [6, 3.5], [18, 4.8], [25, 3.6], [38, 5], [46, 3.5]], fx: [.25, 1.5, .5, .1], favor: { roll: .5, perc: .4, mood: .4 } },
-  lulu:    { bpm: [120, 132], stick: .5,  blend: 24, cut: .12, play: .7,  key: .4,  risk: .45, arc: [[0, 1.5], [10, 2.8], [20, 4.4], [28, 3], [40, 4.8], [50, 2.8]], fx: [.08, .6, .1, .15], favor: { bass: .5, swing: .4, perc: .3, acid: .3 } },
-  sol: { bpm: [118, 124], stick: .9,  blend: 32, cut: .02, play: .85, key: .75, risk: .15, ride: 3, arc: [[0, 1], [12, 2.4], [25, 4.2], [36, 3], [52, 4.6], [60, 2.4]], fx: [.03, .3, 0, 0], favor: { perc: .4, space: .4, pad: .4, mood: .3 } },
-  // Two modes, switched at mixes: montage (3-5 short plays, mostly cuts on the one) and immersion (long overlaps with EQ rides).
-  dizzy:   { bpm: [100, 180], stick: .1,  blend: 16, cut: .45, play: .3,  key: .1,  risk: .9,  ride: 6, arc: [[0, 2], [8, 3], [18, 4.8], [24, 2.5], [36, 5], [42, 3]], fx: [.3, 2, 1, .3], favor: {},
-    modes: { montage: { play: [.12, .2], records: [3, 5], cut: .6 }, immersion: { play: [.6, .75], overlap: 16, ride: 6 } } },
+  general:     { bpm: [100, 180], stick: .7,  play: .65, key: .5,  risk: .3,  arc: [[0, 1.5], [10, 3], [22, 4.5], [30, 3.2], [45, 5], [54, 4], [60, 3]], fx: [.06, .5, .2, .1], favor: {} },
+  otto:     { bpm: [126, 134], stick: .5,  blend: 32, play: .5,  key: .4,  risk: .45, arc: [[0, 2], [8, 3.2], [18, 4.6], [26, 3.6], [42, 5], [50, 4.2], [58, 3.2]], fx: [.1, .8, .3, .15], favor: { perc: .5, hats: .5, swing: .3, bass: .3 } },
+  nova:   { bpm: [130, 145], stick: .9,  blend: 32, play: .8,  key: .5,  risk: .15, arc: [[0, 1.5], [12, 3], [24, 4.5], [32, 3.6], [46, 5], [54, 5], [60, 3]], fx: [.06, .4, .2, 0], favor: { acid: .5, rumble: .5, mood: -.5, pad: -.4, arp: -.4 } },
+  ruby:      { bpm: [132, 150], stick: .75, blend: 32, play: .6,  key: .3,  risk: .45, arc: [[0, 2], [7, 3.4], [18, 4.7], [24, 3.8], [36, 5], [42, 4], [52, 5], [58, 3.4]], fx: [.15, 1, .5, .15], favor: { acid: .4, drive: .5, bright: .3, mood: .3 } },
+  elio:       { bpm: [128, 140], stick: .85, blend: 32, play: .7,  key: .85, risk: .2,  arc: [[0, 1.5], [10, 3], [20, 4.6], [28, 2.8], [45, 5], [55, 3]], fx: [.03, .8, .3, .1], favor: { arp: .5, pad: .5, mood: .5, bright: .4 } },
+  kai:      { bpm: [136, 146], stick: .95, blend: 32, play: .8,  key: .75, risk: .25, arc: [[0, 1.5], [12, 3], [25, 4.5], [33, 3.4], [50, 5], [60, 3]], fx: [.08, .4, .2, 0], favor: { roll: .5, arp: .3, acid: .3, mood: .3 } },
+  bodo:    { bpm: [138, 145], stick: .75, blend: 32, play: .55, key: .5,  risk: .55, arc: [[0, 2], [6, 3.5], [18, 4.8], [25, 3.6], [38, 5], [46, 3.5]], fx: [.25, 1.5, .5, .1], favor: { roll: .5, perc: .4, mood: .4 } },
+  lulu:    { bpm: [120, 132], stick: .5,  blend: 32, play: .7,  key: .4,  risk: .45, arc: [[0, 1.5], [10, 2.8], [20, 4.4], [28, 3], [40, 4.8], [50, 2.8]], fx: [.08, .6, .1, .15], favor: { bass: .5, swing: .4, perc: .3, acid: .3 } },
+  sol: { bpm: [118, 124], stick: .9,  blend: 32, play: .85, key: .75, risk: .15, arc: [[0, 1], [12, 2.4], [25, 4.2], [36, 3], [52, 4.6], [60, 2.4]], fx: [.03, .3, 0, 0], favor: { perc: .4, space: .4, pad: .4, mood: .3 } },
+  // Two modes, switched at mixes: montage (3-5 short plays, each brought in on its drop) and immersion (long overlaps). He blends like everybody else: no DJ cuts by choice.
+  dizzy:   { bpm: [100, 180], stick: .1,  blend: 24, play: .3,  key: .1,  risk: .9,  arc: [[0, 2], [8, 3], [18, 4.8], [24, 2.5], [36, 5], [42, 3]], fx: [.3, 2, 1, .3], favor: {},
+    modes: { montage: { play: [.12, .2], records: [3, 5] }, immersion: { play: [.6, .75] } } },
 };
 // The persona's target energy at a minute of the set. The warm-up, up to the arc's second point, is played once; after the end it goes on from there.
 export const arcAt = (p, min) => { const a = p.arc, end = a.at(-1)[0], x = min <= end ? min : a[1][0] + (min - end) % (end - a[1][0]); let i = 1; while (i < a.length - 1 && a[i][0] < x) i++; const [[t0, e0], [t1, e1]] = [a[i - 1], a[i]]; return e0 + (e1 - e0) * Math.min(1, (x - t0) / (t1 - t0 || 1)); };
@@ -200,11 +200,24 @@ export function analyse(chans, sr, hint) {
   // lk: how loud each bar is to the ear (K-weighted, both channels, as an amplitude 0..1 before the trim). energy counts a heavy sub in full, which is hardly heard.
   const lk = new Float32Array(bars), kp = kPower({ sampleRate: sr, length: N, numberOfChannels: chans.length, getChannelData: c => chans[c] }), hop10 = Math.round(sr / 10);
   for (let b = 0; b < bars; b++) { const i0 = Math.round((first + shift + b * 4 * bd) * sr / hop10), i1 = Math.min(kp.length, Math.round((first + shift + (b + 1) * 4 * bd) * sr / hop10)); let s = 0; for (let i = Math.max(0, i0); i < i1; i++) s += kp[i]; lk[b] = Math.min(1, Math.sqrt(s / Math.max(1, i1 - i0) / hop10 / 2)); }
+  // above(): mean power per bar of what a record has over hz (4th-order Butterworth; 0: all of it).
+  const above = hz => {
+    const out = new Float64Array(bars), from = first + shift, w = 2 * Math.PI * hz / sr, c = Math.cos(w), [p, q] = [0.5411961, 1.3065630].map(Q => { const a = Math.sin(w) / 2 / Q; return [(1 + c) / 2 / (1 + a), -2 * c / (1 + a), (1 - a) / (1 + a)]; });
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, i = 0;
+    for (let b = -1; b < bars; b++) {
+      const i0 = i, end = Math.min(N, Math.round((from + (b + 1) * 4 * bd) * sr)); let s = 0;
+      for (; i < end; i++) { let v = (x[i] + y[i]) / 2; if (hz) { const u = p[0] * (v - 2 * x1 + x2) - p[1] * y1 - p[2] * y2, z = q[0] * (u - 2 * y1 + y2) - q[1] * z1 - q[2] * z2; x2 = x1; x1 = v; y2 = y1; y1 = u; z2 = z1; z1 = z; v = z; } s += v * v; }
+      if (b >= 0) out[b] = s / Math.max(1, end - i0);
+    }
+    return out;
+  };
+  // bands: how loud each bar is under 130 Hz, to 500, to 2500 and above, as pressed: 4 numbers a bar, 0..1 for -76.5..0 dB. What the floor would miss if a mix let it go.
+  const over = [130, 500, 2500].map(above), all = above(0), bands = Float32Array.from({ length: 4 * bars }, (_, i) => { const b = i >> 2, w = i & 3; return clamp(1 + 10 * Math.log10(Math.max(1e-9, (w ? over[w - 1] : all)[b] - (w < 3 ? over[w][b] : 0))) / 76.5); });
   const peaks = new Float32Array(800); for (let f = 0; f < n; f++) { const i = Math.min(799, (f * 800 / n) | 0); if (rms[f] > peaks[i]) peaks[i] = rms[f]; }
   for (const v of [energy, low, bass, peaks]) { let m = 0; for (const u of v) m = Math.max(m, u); for (let i = 0; i < v.length; i++) v[i] /= m || 1; }
   const med = [...low].sort((u, v) => u - v)[bars >> 1] || 0; let groove = 0;        // the first phrase where the full groove plays
   for (let b = 0; b + 8 <= bars; b++) if ((b - phrase) % 8 === 0 && b >= phrase && low.slice(b, b + 8).reduce((s, v) => s + v, 0) / 8 >= 0.8 * med) { groove = b; break; }
-  const an = { bpm: +bpm.toFixed(3), first, shift, bars, phrase, groove, energy, low, bass, lk, peaks, dur, key: keyOf(x, y, sr) };
+  const an = { bpm: +bpm.toFixed(3), first, shift, bars, phrase, groove, energy, low, bass, lk, bands, peaks, dur, key: keyOf(x, y, sr) };
   an.cues = cuesOf(an); return an;
 }
 
@@ -273,27 +286,25 @@ if (typeof WorkerGlobalScope === 'function' && globalThis instanceof WorkerGloba
 // checked and pre-cut first (stage A, stage B), mixes are settled 8 bars ahead, and what hands can't do in time comes a bar or a phrase
 // later. The booth draws exactly these moves. A track is { id, title, genre, bpm (asked), point, url }; analysis is added to it.
 const CUT_LEAD = 1.8;                                                // a SKIP lands on the first bar line at least 1.8 s away (DJ-PLAN decision 3)
-const QUICK = 6;                                                     // bars of a ↓'s mix: at 128 BPM the old record is gone 11 s after it starts
-const APART = 4, FAR = 48;                                           // one mix in 4 at most is a drop mix (dropAt()), and it may wait this many bars past where the DJ would have left
-export const TAIL = 4;                                               // bars the old record fades over after it
+const QUICK = 8;                                                     // bars of a ↓'s mix: at 128 BPM the old record is gone 15 s after it starts
 const SHORT = 2.6;                                                   // the shortest notice for a blend: pre-cut, PLAY, fader
 // A hard bass swap: the hands turn both lows in 0.17 s and finish on the downbeat. The sound still swaps in 40 ms around it: the 170 ms
 // version needs `ear --ab` with Astra first (DJ-PLAN §4.5). When that passes, set SWAP_S to 0.17 and the sound follows the hands.
 const SWAP_S = 0.04;
 const MOMENT = /^(browse|load|cue|jump|hotcue)$/;                     // buttons that act when pressed; play, pfl, sync, phones and echo stay on or off
 const mv = (deck, what, to, at, dur, phase, more) => ({ deck, what, to, at, dur, phase, ...more });
+const along = (m, x) => { if (m.curve !== 'pow') return m.from + (m.to - m.from) * shape(m, x); const a = 10 ** (m.from / 10), b = 10 ** (m.to / 10); return Math.max(-26, 10 * Math.log10(a + (b - a) * x)); };
 const shape = (m, x) => m.curve === 'sin' ? Math.sin(x * Math.PI / 2) : m.curve === 'cos' ? 1 - Math.cos(x * Math.PI / 2) : x;   // equal-power fades
-// How a DJ blends each family (DJ-RESEARCH.md): psy short with the bass swapped on the one; techno long with a hard swap;
-// house, melodic, trance and dub long with the basses crossing over 2 bars. A persona sets the length; the swap stays the family's.
-const RECIPE = { psy: [16, 0], darkpsy: [16, 0], techno: [32, 0], acid: [32, 0], minimal: [32, 0], house: [32, 2], melodic: [32, 2], trance: [32, 2], dub: [32, 2] };
-const NONE = { cut: 0, play: 0.85 };                                // no persona: blends only, mixed out late, as before personas
+const HATS = -10;                                                   // dB the highs of the record that hasn't got the floor sit at
+const HALFWAY = 10 * Math.log10((1 + 10 ** -0.8) / 2);               // dB the mids of both sit at while the basses swap: half the power between 0 and -8
+const NONE = { play: 0.85 };                                         // no persona: blends only, mixed out late, as before personas
 export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, onMove = () => {}, onEnd = () => {}, load, ahead = 1.2, persona, rnd = Math.random, book = null } = {}) {   // book: openBook() of dj-mixes.js, or null. onEnd: the closing record has rung out (last())
   const master = await createMaster(ctx, { beatAt: t => beatAt(t) }), live = typeof ctx.startRendering !== 'function';
   let sim = 0; const now = () => Math.max(+ctx.currentTime || 0, sim);   // offline, "now" trails the schedule by `ahead`, as it does live
   let clocks = [{ t: 0, beat: 0, bpm: 128 }], lead = 0, next = null, mix = null, want = null, wantAt = 0, nextBarBeat = 0, timer = 0, stopped = false;
-  // The persona, Dizzy's mode (montage spells: `spell` records, started at modeAt), the share of mixes still owed as cuts, and the play
-  // share of the lead record and of the one coming in; since: mixes since the last drop mix, that one included.
-  let P = PERSONA[persona] || NONE, mode = 'immersion', spell = 0, spellN = 0, modeAt = -Infinity, cutDebt = rnd(), play0 = 0, play1 = 0, since = APART;
+  // The persona, Dizzy's mode (montage spells: `spell` records, started at modeAt), and the play
+  // share of the lead record and of the one coming in.
+  let P = PERSONA[persona] || NONE, mode = 'immersion', spell = 0, spellN = 0, modeAt = -Infinity, play0 = 0, play1 = 0;
   // The committed change (a mix, a jump back or a tease) that starts at master beat plan.beat; the choices drawn for it, kept while its
   // hands don't fit yet; the record a SKIP is loading; the last key, echo throw, tempo nudge and change of lead; no nudge before `hush`.
   // hold: the bar of the lead record before which a "keep it up" wants no mix.
@@ -306,10 +317,9 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   const decks = [0, 1].map(() => ({ ch: createChannel(ctx, master.input), track: null, src: null, gain: null, offset: 0, was: null, start: 0, playing: false, cueBar: 0, setAt: 0 }));
   // log: every move per control, the future ones too; moves: the same in one list; pending: those whose sound isn't scheduled yet.
   let log = [{}, {}], moves = [], pending = []; const events = [], fam = t => FAMILY[t?.genre];
-  const kin = (a, b) => fam(a) === fam(b) || Object.keys(a.lanes || {}).some(k => b.lanes?.[k]);   // the same family, or records that share a lane
   const ev = e => { events.push({ ...e, bar: Math.round(beatAt(e.at) / 4) }); if (events.length > 1000) events.shift(); };
   const dbg = live && /[?&]debug\b/.test(globalThis.location?.search || '') ? (globalThis.__dj = { ctx, decks, bars: [], get clocks() { return clocks; }, get mix() { return mix; } }) : null;   // ?debug: deck state for live timing checks
-  const valueAt = (d, what, t) => { let v = what === 'tempo' ? 1 : 0; for (const m of log[d][what] || []) { if (m.at > t) break; v = t >= m.at + m.dur ? m.to : m.from + (m.to - m.from) * shape(m, (t - m.at) / m.dur); } return v; };
+  const valueAt = (d, what, t) => { let v = what === 'tempo' ? 1 : 0; for (const m of log[d][what] || []) { if (m.at > t) break; v = t >= m.at + m.dur ? m.to : along(m, (t - m.at) / m.dur); } return v; };
   const lastOf = (d, what, t = Infinity) => (log[d][what] || []).findLast(m => m.at <= t), lit = (d, what, t) => lastOf(d, what, t)?.to > 0;
   const trimDb = t => 20 * Math.log10(t.trim || 1);
 
@@ -321,7 +331,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     // Echo repeats every beat, on the grid (dj-sound's echo takes 3/4 of the beat it is given), with a short tail (feedback 0.3): a cut's echo
     // is gone 2 beats after the cut. The last echo of the night (tail 0.6) rings on.
     else if (m.what === 'echo') ch.echo(m.to, at, 80 / clockAt(at).bpm, 0.02, m.tail ?? 0.3);
-    else if (m.what === 'filter') ch.filter(m.to, at, dur); else if (m.what.startsWith('eq')) ch.eq(+m.what[2], m.to, at, dur);
+    else if (m.what === 'filter') ch.filter(m.to, at, dur); else if (m.what.startsWith('eq')) ch.eq(+m.what[2], m.to, at, dur, m.curve === 'pow' ? m.from : null);
     else if (m.what === 'trim') ch.trim.setTargetAtTime(D.trim = 10 ** (m.to / 20), at, dur / 3); else if ((m.what === 'play' ? !m.to : m.what === 'load' && !D.playing) && m.deck !== lead) D.src?.stop(at);   // (LOAD too: a SKIP can have taken back the stop)
     else if (m.what === 'hotcue') roll(m.deck, m.beat);
   }
@@ -342,11 +352,12 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   }
   // Take back the committed moves the hand hasn't set off for yet; a decorative move that has begun is finished.
   function drop(keep = () => false, all = false, off = null) {      // all: those too; off: a plan of which every move goes, hand on its way or not
-    const t = now(), gone = new Set(pending.filter(m => (m.leave > t || m.plan === off) && !keep(m) && !(m.phase === 'fx' && !all && moves.some(o => o.plan === m.plan && o.phase === 'fx' && o.leave <= t)))), left = m => !gone.has(m);
+    const t = now(), gone = new Set(pending.filter(m => (m.leave > t || m.plan === off) && !keep(m) && !(m.phase === 'fx' && !all && moves.some(o => o.plan === m.plan && o.phase === 'fx' && (o.leave <= t || !pending.includes(o)))))), left = m => !gone.has(m);
     for (const m of gone) if (m.phase === 'ride') { clocks = clocks.filter(c => c.t !== m.at); for (const D of decks) D.src?.playbackRate.cancelScheduledValues(m.at); }   // a tempo step the hand hasn't reached for
     pending = pending.filter(left); moves = moves.filter(left); for (const L of log) for (const k in L) L[k] = L[k].filter(left);
+    for (const m of gone) if (m.what === 'load') decks[m.deck].setAt = (lastOf(m.deck, 'load')?.at ?? -0.5) + 0.5;   // the record on it is ready again when it was before: a SKIP waited 8 s for a LOAD that had been taken back
   }
-  const grab = () => [mode, spell, spellN, modeAt, cutDebt, since], give = s => { [mode, spell, spellN, modeAt, cutDebt, since] = s; };
+  const grab = () => [mode, spell, spellN, modeAt], give = s => { [mode, spell, spellN, modeAt] = s; };
   // Call the committed change off: all of it, and the other moves but those keep() says.
   function cancel(keep = () => false) {
     const p = plan, id = p?.id; if (p?.before) give(p.before); plan = null; drop(m => m.plan !== id && keep(m), false, p?.evs ? id : null);   // half a mix is worse than none: the old fader would go down with nothing coming in
@@ -386,8 +397,13 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   const loaded = () => { const m = lastOf(1 - lead, 'load'); return m?.track === next ? m : null; };   // the LOAD press of the next record, done or on its way
   const blendable = () => Math.abs(clockAt(Infinity).bpm / next.an.bpm - 1) <= 0.04;   // past 4% the pitch shift is heard: cut instead
   const drawPlay = () => { const r = P.modes?.[mode].play; return r ? r[0] + (r[1] - r[0]) * rnd() : P.play; };
-  const blendLen = (t = next) => P.modes ? (mode === 'montage' ? 8 : P.modes.immersion.overlap) : P.blend || (RECIPE[fam(t || decks[lead].track)] || [32])[0];
-  const planL = () => (P.modes && mode === 'montage' ? 0 : blendLen(null));   // by the lead's style, so that the rules' exit stays where it was said to be when the next record arrives
+  const blendLen = () => P.blend || 32;
+  // Would the two leads clash, or can't we tell (a listener's own song)? Then the new one's mids stay shut until the old one's are out.
+  // In a break the old lead stands alone, so there half of that is enough.
+  const clashes = (Q = null) => { const A = decks[lead].track, on = [A, next].every(t => book?.track(t.id)), off = on && book.misfit?.(A.id, next.id); return !on || (Q != null && inBreak(tbar(lead, Q)) ? (off ?? 1) > 0.25 : off > 0.5) || !!(A.vocal && next.vocal); };
+  const inBreak = tb => (decks[lead].track.an.cues?.breaks || []).some(([s, e]) => tb >= s && tb < e);
+  const ruleLen = () => (hasty() || blendLen() < 32 || !known(next) ? 16 : 32);
+  const planL = () => (P.modes && mode === 'montage' ? 0 : blendLen());   // by the lead's style, so that the rules' exit stays where it was said to be when the next record arrives
   // The first bar line not yet scheduled, from tMin on, where the lead's bar number passes ok(); null past the end of the record.
   function lineAt(tMin, ok = () => true) { for (let M = nextBarBeat; tbar(lead, M) <= decks[lead].track.an.bars; M += 4) if (timeAt(M) >= tMin && ok(tbar(lead, M))) return M; return null; }
   // ---- where to mix: the table of prepared mixes (dj-mixes.js), and rules for what is not in it ----
@@ -398,7 +414,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     return Math.abs(an.bars + k - e.bars) < 2 && Math.abs(an.first - e.first - k * bar) < 0.05 && (an.phrase + k - e.phrase) % 8 === 0 ? { k, stay: e.stay - k } : null;
   }
   // No mix nobody asked for before this bar of the lead: where it has made its point (`stay`; a montage doesn't wait for that), or `hold`.
-  const floor = () => Math.max(hold, mode === 'montage' ? 0 : known(decks[lead].track)?.stay ?? 0);
+  const floor = () => Math.max(hold, mode === 'montage' ? 0 : Math.max((decks[lead].cameIn || 0) + Math.ceil(120 * decks[lead].track.an.bpm / 240), known(decks[lead].track)?.stay ?? 0));
   // Is the bass gone (under f of the record's median bar) in more than `most` of the n bars from b?
   const thin = (an, b, n, f, most) => { const m = (an.mid ??= [...an.bass].sort((p, q) => p - q)[an.bars >> 1]); return an.bass.slice(b, b + n).filter(v => v < f * m).length > most; };
   // May deck d's record mix out on bar b: on a phrase line, not in the 8 bars before a break nor inside one; firm: and its bass holds until an L-bar mix swaps the basses.
@@ -422,15 +438,23 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   // Where a record comes in for an L-bar blend: the first phrase line from which it plays at full level, past its intro, from the bass
   // swap (L/2) to 8 bars after the blend. So the swap lands on its groove, and the floor is never handed to a quiet section (most
   // records thin out around bars 32-48, which is where a 32-bar blend from bar 0 ended: 6-10 dB down). None: the least quiet line.
+  // A bar where a band is missing that both records have in their groove (hollow()) counts as quiet too, and it looks up to a third of the way in for a place without.
   function entry(an, L) {
     const drop = mode === 'montage' ? dropBar(an) : null; if (drop != null) return drop - L / 2;   // the swap lands on it
-    const full = 0.7 * [...an.energy].sort((a, b) => a - b)[an.bars >> 1]; let best = [Infinity, an.phrase];
-    for (let b = an.phrase; b <= 48 && b + L + 8 <= an.bars; b += 8) {
-      let quiet = 0; for (let i = b + L / 2; i < b + L + 8; i++) if (i < an.groove || an.energy[i] < full) quiet++;
-      if (quiet < best[0]) best = [quiet, b]; if (quiet <= 1) break;
+    const full = 0.7 * [...an.energy].sort((a, b) => a - b)[an.bars >> 1]; let p0 = an.phrase + L / 2 % 8, best = [Infinity, p0];   // (8 bars, at a record's end: the swap on the phrase line, not the start)
+    for (let b = p0; b <= Math.max(48, an.bars / 3) && b + L + 8 <= an.bars; b += 8) {
+      let quiet = 0; for (let i = b + L / 2; i < b + L + 8; i++) if (i < an.groove || an.energy[i] < full || thin(an, i, 1, 0.6, 0) || hollow(an, i)) quiet++;
+      if (quiet + b / 32 < best[0]) best = [quiet + b / 32, b]; if (quiet <= 1) break;
     }
     return best[1];
   }
+  // dB of band w (0 to 3, see `bands` in analyse()) over n bars from b, as pressed; its groove: the level it keeps over in three bars out of ten.
+  const inBand = (an, w, b, n) => { let s = 0, c = 0; for (let i = Math.max(0, b); i < Math.min(an.bars, b + n); i++, c++) s += 10 ** (7.65 * (an.bands[4 * i + w] - 1)); return 10 * Math.log10(s / c + 1e-9); };
+  const groove = an => (an.own ??= [0, 1, 2, 3].map(w => Array.from({ length: an.bars }, (_, b) => inBand(an, w, b, 1)).sort((p, q) => p - q)[Math.floor(0.7 * an.bars)]));
+  // Is a band missing on bar i of the next record that both it and the lead have in their groove? The mids and lows of a bare intro, the hats of a kick alone: what a listener hears
+  // drain away when the old record goes. (which: only those bands. Without `bands`, a song kept by an older version until it is loaded, nobody knows.)
+  const hollow = (an, i, which = [0, 1, 2, 3], less = 0) => { const A = decks[lead].track; if (!an.bands || !A.an.bands) return false; const a = groove(A.an), b = groove(an), d = trimDb(A) - trimDb(next); return which.some(w => inBand(an, w, i, 1) < Math.min(b[w], a[w] + d) - [6, 8, 8, 10][w] + less); };
+  const holes = (an, b, n, which, less) => { let c = 0; for (let i = b; i < b + n; i++) c += hollow(an, i, which, less); return c; };
   // Levels against the mean of a record's own louder half.
   const loud = an => (an.loud ??= [...an.energy].sort((p, q) => q - p).slice(0, an.bars >> 1).reduce((s, v) => s + v, 0) / (an.bars >> 1)), dbAt = (an, b, n) => { const e = an.energy.slice(Math.max(0, b), b + n); return 20 * Math.log10(e.reduce((s, v) => s + v, 0) / e.length / loud(an)); };
   const full = (an, b) => Math.min(dbAt(an, b, 2), dbAt(an, b, 8));   // the level a record comes in with on bar b
@@ -441,51 +465,50 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     return l.length ? l.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p))[1] : null;
   }
   // Where a cut comes in: on such a drop, or else on the first phrase line from the groove on where the first 2 bars and the whole phrase play within 2.5 dB of the
-  // record's full level (some thin out right after the first groove); if none of 8 phrases does, the fullest.
+  // record's full level (some thin out right after the first groove) with no band missing for more than a bar of it (a kick alone is loud too; stricter by 3 dB than a blend, which has the old record to lean on); if none does up to the middle, the
+  // fullest, a missing bar counting as 1 dB.
   function cutBar(an) {
     const drop = dropBar(an); if (drop != null) return drop; let best = [-Infinity, an.groove];
-    for (let b = an.groove; b < an.groove + 64 && b + 40 <= an.bars; b += 8) { const l = full(an, b); if (l > best[0]) best = [l, b]; if (l >= -2.5) break; }
+    for (let b = an.groove; b < Math.max(an.groove + 64, an.bars / 2) && b + 40 <= an.bars; b += 8) { const l = full(an, b), n = holes(an, b, 8, undefined, 3); if (Math.min(0, l + 2.5) - n > best[0]) best = [Math.min(0, l + 2.5) - n, b]; if (l >= -2.5 && n <= 1) break; }
     return best[1];
   }
   // The next record's trim for a mix, in dB: its own, less (by up to 2 dB) or more (up to 1.5) so that its n bars from b on are as loud to the ear as the lead's
-  // last n before its bar out. Under half a dB nobody hears; over 4 dB apart the lead is in a break, and the step up is the drop. tidy() lets the trim drift back.
+  // last n before its bar out; one that leaves in a break is judged by what it was before that. tidy() lets the trim drift back.
   const loudAt = (an, b, n) => { const e = (an.lk ?? an.energy).slice(Math.max(0, b), b + n); return 10 * Math.log10(e.reduce((s, v) => s + v * v, 0) / e.length); };
-  const evenTrim = (out, b, n) => { const D = decks[lead], d = loudAt(next.an, b, n) + trimDb(next) - loudAt(D.track.an, out - n, n) - trimDb(D); return trimDb(next) - (Math.abs(d) > 0.5 && Math.abs(d) < 4 ? Math.max(-1.5, Math.min(2, d)) : 0); };   // (trimDb(D): the lead's trim may still be off its own, see commitMix)
-  // A drop mix: the new record's build comes in under the end of the lead's break, without its lows, and its drop (or its groove, after a lowless start) lands where the
-  // lead's would have. Only where the table has one that is clean, once 45% of the lead has been heard, and with 3 other mixes in between, so that it stays special.
-  // Never while working (a break plays alone then) nor in a montage. Returns { M: the master beat it starts on, tMin or later, kind, opt: [out, in, bars, score] }, or null.
-  function dropAt(tMin) {
-    const { track: A, offset } = decks[lead], a = known(A), b = known(next); if (!a || !b || api.calm || mode === 'montage' || since < APART - !!P.bd || Math.abs(clockAt(Infinity).bpm / next.an.bpm - 1) > 0.03 || kindFor()) return null;
-    const l = (book.drops?.(A.id, next.id) || []).map(([o, i, k, score]) => ({ M: offset + 4 * (o - a.k), kind: 'swap', opt: [o - a.k, i - b.k, k + TAIL, score] }))
-      .filter(({ M, opt: [o, i] }) => i >= 0 && M >= nextBarBeat && timeAt(M) >= tMin && o >= Math.max(hold, enough()) && o <= target(blendLen()) + FAR);
-    return l.length ? l.reduce((p, q) => (q.opt[3] > p.opt[3] ? q : p)) : null;
+  const before = out => (decks[lead].track.an.cues?.breaks || []).find(([s, e]) => out > s && out <= e)?.[0] ?? out;
+  const evenTrim = (out, b, n) => { const D = decks[lead], o = before(out), d = loudAt(next.an, b, n) + trimDb(next) - loudAt(D.track.an, o - n, n) - trimDb(D); return trimDb(next) - (Math.abs(d) > 0.5 ? Math.max(-1.5, Math.min(2, d)) : 0); };   // (trimDb(D): the lead's trim may still be off its own, see commitMix)
+  // Two records as loud as each other can still be far apart in the bass, and at the swap the floor sags. So a DJ opens a thin low a little further: by up to 4 dB, less the 2 nobody
+  // misses. For the part from b on, where that has its bass; tidy() turns it back.
+  function lift(out, b, trim) {
+    const D = decks[lead], A = D.track.an, B = next.an; if (!A.bands || !B.bands) return 0; const o = before(out), own = groove(B)[0], d = inBand(A, 0, o - 8, 8) + trimDb(D) - inBand(B, 0, b, 8) - trim - 2;
+    return d < 0.5 || inBand(B, 0, b, 8) < own - 4 ? 0 : Math.min(4, d);
   }
   function kindFor(skip) {                                          // how the next record comes in; null: free to blend
     const A = decks[lead].track, r = next.an.bpm / clockAt(Infinity).bpm;
     if (A.beatless || next.beatless) return 'bridge';
     if (!blendable()) return Math.abs(r - 2) <= 0.08 || Math.abs(r - 0.5) <= 0.02 ? 'pivot' : 'echo';
-    return skip ? (api.calm ? 'echo' : 'one') : P.modes && !api.calm && !kin(A, next) ? 'one' : null;   // Dizzy changes lane only by a cut; while working he blends, as everybody does
+    return skip ? (api.calm ? 'echo' : 'one') : null;
   }
-  // A key's mix takes half the DJ's own length, so its bass comes in half the time (the closing record gets the full one).
-  const asking = () => want === 'blend' || want === 'short', halved = () => asking() && !closing, hurry = () => want === 'cut' || want === 'quick', cuts = () => P.modes ? (mode === 'montage' ? P.modes.montage.cut : 0) : P.cut, owed = () => !api.calm && cutDebt + cuts() >= 1;   // owed: the next mix nobody asks for is one of the persona's cuts
+  // A key's mix takes 16 bars whoever is playing (hasty), so its bass comes 8 bars after it starts; the closing record gets the DJ's own length.
+  const asking = () => want === 'blend' || want === 'short', hasty = () => asking() && !closing, hurry = () => want === 'cut' || want === 'quick';
   // The table's best mix of the two records, [out, in, L, score], of those that pass ok() (pick() in dj-mixes.js). Never under half the DJ's own length when
   // nobody asked: 8 bars are no Sol Marrow. null: not in the table, or no blend.
   function listed(near, ok) {
-    const A = decks[lead].track, a = known(A), b = known(next); if (!a || !b || kindFor() || (!asking() && owed())) return null;
-    const L = halved() ? Math.max(8, blendLen() / 2) : blendLen();
-    return pick(book.options(A.id, next.id).map(([o, i, L, score]) => [o - a.k, i - b.k, L, score]), near, L, o => o[1] >= 0 && (halved() ? o[2] <= L : asking() || o[2] >= L / 2) && ok(o));
+    const A = decks[lead].track, a = known(A), b = known(next); if (!a || !b || kindFor()) return null;
+    const L = hasty() ? 16 : blendLen();
+    return pick(book.options(A.id, next.id).map(([o, i, L, score]) => [o - a.k, i - b.k, L, score]), near, L, o => o[1] >= 0 && (hasty() ? o[2] <= L : asking() || o[2] >= L / 2) && ok(o));
   }
   // The next mix as things stand, from time t0 on: { M: the master beat it starts on, opt: [out, in, L, score] from the table, kind }, or null past the
   // record's end. Nobody asked: the table's best from floor() on, near the persona's share of the record, once 45% of the record has been heard since it came
   // in (rule C5), or else before that (a montage: within 16 bars of that share); without one the rules' phrase line, with the bar and length of the table's mix nearest to it (no score then). A
-  // NEXT: the listener is waiting, so the table's best within 16 bars of the key (half a minute), or else the first firm() phrase line of the next two. None:
-  // the record is in a break or about to be, and a blend would leave the floor without bass, so it echoes out onto the new one's groove, which lands like a drop.
+  // key (NEXT, HARDER, CALMER): the listener is waiting, but a blend is worth a few bars, so the table's best within 8 bars of it, or 16 where no phrase line before that will do (48 for the closing
+  // record); else the first phrase line up to 16 bars after the key (24 in a break, to get out of it) that is firm() or whose bass swap lands on the edge of a break; else the first one. It echoes out only with under 12 bars of the record left, or too far off in tempo.
   function aim(t0 = Math.max(now() + SHORT, decks[1 - lead].setAt + 2.3)) {
     const { track: { an }, offset } = decks[lead], pressed = tbar(lead, beatAt(wantAt)), ahead = o => offset + 4 * o[0] >= nextBarBeat && timeAt(offset + 4 * o[0]) >= t0;
-    const first = asking() ? lineAt(t0, tb => onPhrase(lead, tb)) : null, L = Math.max(8, blendLen() / (halved() ? 2 : 1)), line = first == null ? null : lineAt(t0, tb => tb <= tbar(lead, first) + 8 && tb + L + 4 <= an.bars && firm(lead, tb, L));
-    const from = b => listed(target(blendLen()), o => ahead(o) && o[0] >= b), opt = asking() ? listed(pressed, o => ahead(o) && o[0] <= pressed + 16) : mode === 'montage' ? listed(target(8), o => ahead(o) && o[0] >= hold && o[0] <= target(8) + 16) : from(Math.max(floor(), enough())) ?? from(floor()), D = asking() ? null : dropAt(t0);
-    if (D) return D; if (opt) return { M: offset + 4 * opt[0], opt };
-    if (first != null && line == null) return { M: first, kind: kindFor() ?? 'echo' };
+    const L = ruleLen(), first = asking() ? lineAt(t0, tb => onPhrase(lead, tb)) : null, wait = closing ? 48 : first != null && inBreak(tbar(lead, first)) ? 24 : 16, fits = tb => tb + L + 4 <= an.bars, line = first == null ? null : lineAt(t0, tb => tb <= Math.max(tbar(lead, first), (closing ? tbar(lead, first) : pressed) + wait) && fits(tb) && (firm(lead, tb, L) || (onPhrase(lead, tb) && (an.cues?.breaks || []).some(([s, e]) => tb + L / 2 === s || tb + L / 2 === e)))) ?? first;
+    const from = b => listed(target(blendLen()), o => ahead(o) && o[0] >= b), near = line === first ? 8 : wait, opt = asking() ? listed(pressed, o => ahead(o) && o[0] <= pressed + (closing ? wait : near)) : mode === 'montage' ? listed(target(16), o => ahead(o) && o[0] >= hold && o[0] <= target(16) + 16) : from(Math.max(floor(), enough())) ?? from(floor());
+    if (opt) return { M: offset + 4 * opt[0], opt };
+    if (first != null && tbar(lead, line) + 12 > an.bars) return { M: line, kind: kindFor() ?? 'echo' };
     const M = line ?? lineAt(t0, tb => onPhrase(lead, tb) && tb >= outBar(lead)), tb = tbar(lead, M), o = M != null && listed(tb, o => tb + o[2] + 4 <= an.bars);
     return M == null ? null : { M, opt: o && [tb, o[1], o[2]] };
   }
@@ -506,20 +529,14 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     if (draft?.id !== id) {
       const T = timeAt(Q), a = decks[lead], an = a.track.an, pL = planL(), evs = []; if (!keyed) modeAtMix(T, evs);
       kind ??= kindFor(want === 'cut'); if (!kind && mode === 'montage' && dropBar(next.an) != null) opt = null;   // a short play comes in on its drop
-      if (!keyed) {                                                 // the persona's share of cuts, spread evenly; forced cuts count too
-        cutDebt = Math.max(-3, cutDebt + cuts());
-        if (!kind && !opt && !api.calm && cutDebt >= 1) kind = 'one';
-        if (kind && kind !== 'bridge' && kind !== 'swap') cutDebt--;
-      }
-      since = kind === 'swap' ? 1 : since + 1;
-      const tb = tbar(lead, Q), short = !kind && (halved() || an.bars - tb < blendLen() + 4), L = !kind ? (opt ? opt[2] : short ? Math.max(8, blendLen() / 2) : blendLen()) : kind === 'quick' ? QUICK : kind === 'bridge' ? (want === 'quick' ? 4 : 16) : kind === 'swap' ? opt[2] : 0;
-      evs.push({ type: !kind || kind === 'quick' ? 'blend' : kind === 'swap' || kind === 'bridge' ? kind : 'cut', kind: kind || 'blend', at: T, from: a.track.id, to: next.id, L, keyed: !!keyed, mode: P.modes ? mode : null,
-        fromBar: tb, phrase: an.phrase, groove: an.groove, bars: an.bars, play: play0, share: (tb - inBar(lead)) / Math.max(1, an.bars - an.groove - pL), score: kind && kind !== 'swap' ? null : opt?.[3] ?? null, bpm: clockAt(T).bpm, toBpm: next.an.bpm });
-      draft = { id, kind, L, cue: opt ? opt[1] : kind === 'quick' ? Math.max(0, cutBar(next.an) - 2) : entry(next.an, L), evs, play1: drawPlay(), after: grab() };
+      const tb = tbar(lead, Q), left = an.bars - tb - 4, L = !kind ? (opt ? opt[2] : left < 16 ? 8 : left < 32 ? 16 : ruleLen()) : kind === 'quick' ? QUICK : kind === 'bridge' ? (want === 'quick' ? 4 : 16) : 0;
+      evs.push({ type: !kind || kind === 'quick' ? 'blend' : kind === 'bridge' ? kind : 'cut', kind: kind || 'blend', at: T, from: a.track.id, to: next.id, L, keyed: !!keyed, mode: P.modes ? mode : null,
+        fromBar: tb, phrase: an.phrase, groove: an.groove, bars: an.bars, play: play0, share: (tb - inBar(lead)) / Math.max(1, an.bars - an.groove - pL), score: kind ? null : opt?.[3] ?? null, bpm: clockAt(T).bpm, toBpm: next.an.bpm });
+      draft = { id, kind, L, cue: opt ? opt[1] : kind === 'quick' ? (c => (c < 4 ? c + 4 : c - 4))(cutBar(next.an)) : entry(next.an, L), evs, play1: drawPlay(), after: grab() };
     }
     give(draft.after);
     for (const tight of [0, 1, 2]) {                                // with the whole preparation first, then with only what the mix needs, as late as it can be
-      const { kind, L, cue } = draft, r = !kind || kind === 'quick' ? blend(Q, L, cue, tight, kind) : kind === 'swap' ? breakSwap(Q, L - TAIL, cue, tight) : kind === 'bridge' ? bridge(Q, L, tight) : cut(Q, kind, keyed && hurry(), tight);
+      const { kind, L, cue } = draft, r = !kind || kind === 'quick' ? blend(Q, L, cue, tight, kind) : kind === 'bridge' ? bridge(Q, L, tight) : cut(Q, kind, keyed && hurry(), tight);
       const done = commit(r.moves, { force: force && tight > 1 }); if (!done) continue;
       draft.evs.at(-1).cueBar = r.cueBar;                             // the bar the new record comes in on
       plan = { id: done[0].plan, beat: Q, kind: kind || 'blend', keyed, skip: hurry() && want, from: lead, to: 1 - lead, ...r, before, evs: draft.evs, play1: draft.play1 }; decks[1 - lead].cueBar = r.cueBar; draft = null; return true;
@@ -552,33 +569,34 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
   }
   // (The mix is settled 10 bars and 3 s ahead, so that the booth knows every move 2 bars before the hand sets off.)
   // Stage B, from 8 bars before the mix: the cup to the ear, PFL, a back-cue check on the master's bar line, then the pre-cut of low and mid
-  // (pre), of the low alone (pre 'low'), or a flat channel. short: only what the mix needs, from 1.25 s before it.
+  // and high (pre), of low and mid ('mid'), of the low alone ('low'), or a flat channel. short: only what the mix needs, from 1.25 s before it (2: blend() does the rest).
   function stageB(b, Q, pre, short, trim = trimDb(next)) {
     const T = timeAt(Q), beat = 60 / clockAt(T).bpm, bar = 4 * beat, by = T - beat, t0 = Math.max(T - 8 * bar, now() + 0.95, decks[b].setAt + 0.4), full = !short && T - t0 > 6, c = !short && T - 3 * bar > t0 + (full ? 2.4 : 0) ? T - 3 * bar : short < 2 && t0 < T - 2.1 ? T - 2.1 : T - 1.25;   // (the last: two hands, side by side)
     const p = (what, to, at, dur, more) => mv(b, what, to, at, dur, 'prep', { by, ...more });
     return [...(full ? [p('phones', 1, t0, 0.4, { hold: 0.4 }), p('pfl', 1, t0 + 1.2, 0.1), T - 4 * bar > t0 + 2.4 && p('cue', 1, T - 4 * bar, beat)] : []), p('sync', +(!next.beatless && blendable()), c - 1.2, 0.1), !short && p('trim', trim, c - 2.2, 0.3),
-      ...['fader', 'filter', 'eq2'].map((w, i) => p(w, 0, c - 0.9 + 0.2 * i, 0.2)), p('eq0', pre ? -26 : 0, c, 0.45), p('eq1', pre === true ? -8 : 0, c + (c > T - 2 ? beat / 2 : 2 * beat), 0.3)];
+      ...['fader', 'filter', 'eq2'].map((w, i) => p(w, w === 'eq2' && pre === true && short < 2 ? HATS : 0, c - 0.9 + 0.2 * i, 0.2)), p('eq0', pre ? -26 : 0, c, 0.45), p('eq1', !pre || pre === 'low' ? 0 : clashes(Q) && short < 2 ? -26 : -8, c + (c > T - 2 ? beat / 2 : 2 * beat), 0.3)];
   }
   // Both lows swap at time D: over `len` seconds around it, or hard (len 0).
-  const lows = (a, b, D, len) => [[a, -26], [b, 0]].map(([d, v]) => len ? mv(d, 'eq0', v, D - len / 2, len, 'mix', { hold: 0.05 }) : mv(d, 'eq0', v, D - 0.18, 0.17, 'mix', { urgent: true, hold: 0.05, ...(SWAP_S < 0.17 && { audio: { at: D - SWAP_S / 2, dur: SWAP_S } }) }));
+  const lows = (a, b, D, to = 0) => [[a, -26], [b, to]].map(([d, v]) => mv(d, 'eq0', v, D - 0.18, 0.17, 'mix', { urgent: true, hold: 0.05, ...(SWAP_S < 0.17 && { audio: { at: D - SWAP_S / 2, dur: SWAP_S } }) }));
   // After a mix: PFL off and the cup down once b is up (from `free`); then stop the old deck (x1: its fader is down) and bring its channel
   // back to rest, take over b's pitch, light its SYNC again if it came in at its own tempo (it is the master now), and turn its trim, set to
-  // `trim` for the mix, back to its own, in steps of half a dB or less over 16 bars (if a SKIP left no time to set it, it is right after the first).
-  function tidy(a, b, free, x1, bpm = clockAt(Infinity).bpm, trim = trimDb(next)) {
-    const p = (d, what, to, at, dur, more) => mv(d, what, to, at, dur, 'tidy', { more }), own = trimDb(next), n = Math.max(1, Math.ceil(Math.abs(own - trim) / 0.5 - 1e-6));
+  // `trim` for the mix, back to its own, in steps of half a dB or less over 16 bars (if a SKIP left no time to set it, it is right after the first), and its low, opened by `up` dB, in steps of 1.
+  function tidy(a, b, free, x1, bpm = clockAt(Infinity).bpm, trim = trimDb(next), up = 0) {
+    const p = (d, what, to, at, dur, more) => mv(d, what, to, at, dur, 'tidy', { more }), own = trimDb(next), n = Math.max(1, Math.ceil(Math.abs(own - trim) / 0.5 - 1e-6)), m = Math.ceil(up);
     return [p(b, 'pfl', 0, free, 0.1), p(b, 'phones', 0, free + 0.5, 0.4), p(a, 'play', 0, x1 + 0.3, 0.1), p(a, 'echo', 0, x1 + 0.7, 0.1), p(a, 'eq0', 0, x1 + 1.2, 0.45), p(a, 'eq1', 0, x1 + 2.2, 0.3), p(a, 'filter', 0, x1 + 3.1, 0.4), p(a, 'eq2', 0, x1 + 3.6, 0.3),
-      !next.beatless && p(b, 'tempo', bpm / next.an.bpm, x1 + 4.4, 0.4), p(b, 'sync', 1, x1 + 5.3, 0.1), ...Array.from({ length: n }, (_, i) => p(b, 'trim', trim + (own - trim) * (i + 1) / n, x1 + 6.3 + 16 * i / n * 240 / bpm, 0.4, n > 3 && i < n - 1)), p(a, 'pfl', 0, x1 + 7, 0.1), p(a, 'phones', 0, x1 + 7.5, 0.4)];   // (a's own cue, if a SKIP cut its tidying short)
+      !next.beatless && p(b, 'tempo', bpm / next.an.bpm, x1 + 4.4, 0.4), p(b, 'sync', 1, x1 + 5.3, 0.1), ...Array.from({ length: n }, (_, i) => p(b, 'trim', trim + (own - trim) * (i + 1) / n, x1 + 6.3 + 16 * i / n * 240 / bpm, 0.4, n > 3 && i < n - 1)), ...Array.from({ length: m }, (_, i) => p(b, 'eq0', up * (1 - (i + 1) / m), x1 + 8.5 + 16 * i / m * 240 / bpm, 0.4)), p(a, 'pfl', 0, x1 + 7, 0.1), p(a, 'phones', 0, x1 + 7.5, 0.4)];   // (a's own cue, if a SKIP cut its tidying short)
   }
-  // The classic: bring it in, swap the basses on the one, take the old one out. quick (↓, "not this"): in over one bar, swapped hard on bar 2, where the new
-  // record's groove starts, and the old one goes over the next bars; its mids stay up from the start, so that it is heard at once.
+  // The classic, one band after the other: bring it in, trade the highs, swap the basses on the one, trade the mids, take the old one out. Where the leads would clash
+  // the mids change hands in 3 bars, from shut to open: never two of them fully open, nor a cut. And only what is there can take over: where the new record's own mids or highs aren't in
+  // yet, the old one's stay up until its fader goes. quick (↓, "not this"): in over one bar while the old mids go down, swapped on bar 4 (with no hand free the old mids stay), and the old one goes over the next bars.
   function blend(Q, L, cueBar, tight, quick) {
-    const a = lead, b = 1 - lead, at = k => timeAt(Q + 4 * k), T = at(0), bar = at(1) - T, swap = quick ? 0 : Math.min((RECIPE[fam(next)] || [32, 0])[1], L / 8), trim = evenTrim(Math.round(tbar(a, Q)), cueBar + L, 8), [up, S, out] = quick ? [1, 2, 2.5] : [L / 4, L / 2, 3 * L / 4];
-    const h = L > 12 ? 1 : 0.5, m0 = S + swap / 2 + h, m1 = Math.max(S + L / 8, m0 + h), x0 = at(out), x1 = at(L);   // the mids swap a bar after the lows (half a bar in a short blend): both hands hold the lows until then
-    const r = quick ? 0 : P.modes ? (mode === 'immersion' ? P.modes.immersion.ride : 0) : P.ride || 0, ride = api.calm ? Math.min(3, r) : r;
+    const a = lead, b = 1 - lead, at = k => timeAt(Q + 4 * k), T = at(0), trim = evenTrim(Math.round(tbar(a, Q)), cueBar + L, 8), [up, S, out] = quick ? [1.5, 4, 5] : [3 * L / 16, L / 2, 3 * L / 4], x0 = at(out), x1 = at(L), shut = clashes(Q), up0 = lift(Math.round(tbar(a, Q)), cueBar + S, trim), takes = (...w) => 2 * holes(next.an, cueBar + S, L - S, w) <= L - S;
+    const trade = (d, w, to, k0, k1) => mv(d, w, to, at(k0), at(k1) - at(k0), 'mix', { curve: 'pow', hold: 0.05 }), m1 = shut ? S + 3 * L / 16 + 0.5 : out - 0.5, hi = shut ? S - 0.5 : 5 * L / 16;   // hi: the highs are traded by then; where the leads fit, half of the mids goes before the bass swap and half after it, so that the bass never changes hands with the tune
     return { L, cueBar, type: 'blend', marks: [[Q, 'Coming in'], [Q + 4 * S, 'Bass swap'], [Q + 4 * out, 'Old record out']],
-      moves: [...stageB(b, Q, quick ? 'low' : true, tight, trim), mv(b, 'play', 1, T - 0.05, 0.1, 'mix'), mv(b, 'fader', 1, T, at(up) - T, 'mix'), ...lows(a, b, at(S), swap * bar),
-        !quick && mv(b, 'eq1', 0, at(m0), (m1 - m0) * bar, 'mix', { hold: 0.05 }), !quick && mv(a, 'eq1', -8, at(m0), (m1 - m0) * bar, 'mix', { hold: 0.05 }), mv(a, 'filter', 0.3, x0, x1 - x0, 'mix'), mv(a, 'fader', 0, x0, x1 - x0, 'mix'), ...tidy(a, b, at(up) + bar / 4, x1, undefined, trim)],
-      start() { play(b, next, cueBar, Q, 10 ** (trim / 20)); return { ride }; } };
+      moves: [...stageB(b, Q, quick ? 'low' : true, tight, trim), mv(b, 'play', 1, T - 0.05, 0.1, 'mix'), mv(b, 'fader', 1, T, at(up) - T, 'mix'), ...lows(a, b, at(S), up0),
+        ...(quick ? [tight < 2 && takes(1, 2) && trade(a, 'eq1', -8, Math.max(0.5, 0.9 / (at(1) - T)), 3.4)] : [mv(b, 'eq2', HATS, at(0.75), 0.25, 'mix', { hold: 0.05 }), mv(b, 'eq1', shut ? -26 : -8, at(1.5), 0.45, 'mix', { hold: 0.05 }),   // (on short notice the pre-cut ends here, under a fader still low; else they are there already)
+          trade(b, 'eq2', 0, up + 0.5, hi), takes(3) && trade(a, 'eq2', HATS, up + 0.5, hi), ...(shut ? [] : [trade(b, 'eq1', HALFWAY, hi + 0.5, S - 0.5), takes(1, 2) && trade(a, 'eq1', HALFWAY, hi + 0.5, S - 0.5)]), trade(b, 'eq1', 0, S + 0.5, m1), takes(1, 2) && trade(a, 'eq1', shut ? -26 : -8, S + 0.5, m1)]), mv(a, 'fader', 0, x0, x1 - x0, 'mix'), ...tidy(a, b, x0 + 0.5, x1, undefined, trim, up0)],
+      start() { play(b, next, cueBar, Q, 10 ** (trim / 20)); } };
   }
   // DJ-PLAN §3: b's player starts exactly at timeAt(Q), the downbeat; the PLAY press shows 0.05 s early, as with CDJ quantize.
   // 'one': b's EQ flat and fader up while it waits, done by Q - 1 beat; a's fader to 0 over 0.05 s from Q. 'echo': as 'one', with a's
@@ -591,16 +609,9 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     return { L: 1, cueBar, type: 'cut', marks: [[Q, kind === 'echo' ? 'Echo out' : 'Cut']],
       moves: [...(skip ? [] : stageB(b, Q, false, tight, trim).filter(m => m.what !== 'fader')), ...off.map((w, i) => mv(b, w, 0, T - f(i), 0.17, 'mix', { urgent: true, hold: 0.03 })),
         mv(b, 'sync', +!own, T - [n ? 2.3 + 0.56 * n : 2.4, 0.97, 0.55][tight], 0.08, 'mix', { hold: 0.03 }), mv(b, 'fader', 1, T - (tight ? 0.75 : kind === 'echo' ? 2 * beat + 0.35 : 1), tight ? 0.1 : 0.2, 'mix', { hold: 0.04 }),
-        kind === 'echo' && mv(a, 'echo', 0.6, T - 2 * beat, 0.08, 'mix', { hold: 0.05 }), mv(b, 'play', 1, T - 0.05, 0.1, 'mix'), mv(a, 'fader', 0, T, 0.05, 'mix', { urgent: true }),
+        kind === 'echo' && mv(a, 'echo', 0.6, T - 2 * beat, 0.08, 'mix', { hold: 0.05, tail: skip ? 0.3 : 0.5 }), kind === 'echo' && !skip && !tight && mv(a, 'filter', 0.45, T - 8 * beat, 4 * beat, 'mix', { hold: 0.05 }), mv(b, 'play', 1, T - 0.05, 0.1, 'mix'), mv(a, 'fader', 0, T, 0.05, 'mix', { urgent: true }),
         ...tidy(a, b, T + 4 * beat, T + 8 * beat - 0.3, bpm, trim)],
       start() { if (own) tempo(bpm, T); play(b, next, cueBar, Q, 10 ** (trim / 20)); } };
-  }
-  function breakSwap(Q, k, cueBar, tight) {                         // see dropAt(): A's lows go and B's come in on the drop, k bars after Q; A fades over TAIL bars
-    const a = lead, b = 1 - lead, drop = Q + 4 * k, T = timeAt(Q), D = timeAt(drop), x1 = timeAt(drop + 4 * TAIL), beat = 60 / clockAt(T).bpm, hp = T + 4 * beat, up = timeAt(Q + 4 * Math.min(k - 1, 4)), tb = Math.round(tbar(a, Q)), trim = evenTrim((decks[a].track.an.cues?.breaks || []).find(([s, e]) => tb >= s && tb < e)?.[0] ?? tb, cueBar + k, 8);   // the levels: A before its break, B from its drop on. A's high-pass rises through the build, until the hand has to go to the low
-    return { L: k + TAIL, cueBar, type: 'swap', marks: [[Q, 'Coming in under the break'], [drop, 'Bass swap on the drop']],
-      moves: [...stageB(b, Q, true, tight, trim), mv(b, 'play', 1, T - 0.05, 0.1, 'mix'), mv(b, 'fader', 1, T, up - T, 'mix'), D - hp > 4 * beat && mv(a, 'filter', 0.35, hp, D - 2 * beat - hp, 'mix', { hold: 0.05 }), ...lows(a, b, D, 0),
-        mv(b, 'eq1', 0, D + beat, beat, 'mix'), mv(a, 'fader', 0, D + 2 * beat, x1 - D - 2 * beat, 'mix'), ...tidy(a, b, D + 3 * beat, x1, undefined, trim)],
-      start() { play(b, next, cueBar, Q, 10 ** (trim / 20)); } };
   }
   function bridge(Q, L, tight) {                                    // a beatless record in or out: a 16-bar equal-power crossfade (4 for a ↓), no beatmatch;
     const a = lead, b = 1 - lead, out = decks[a].track.beatless, T = timeAt(Q), bpm = out && !next.beatless ? next.an.bpm : clockAt(Infinity).bpm, cueBar = entry(next.an, 16);   // out of one, the beat record cuts in at its own tempo
@@ -624,13 +635,13 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     drop(undefined, true); mix.short = true;
     for (const m of moves) if (m.leave != null && m.dur > 0.5 && m.at + m.dur > t + 0.1) {   // the slow moves in hand end here
       const at = Math.max(m.at, t + 0.05), v = valueAt(m.deck, m.what, at), p = decks[m.deck].ch.fader;
-      if (m.what === 'fader') { (p.cancelAndHoldAtTime || p.cancelScheduledValues).call(p, at); p.linearRampToValueAtTime(v, at); } else sound({ ...m, at, to: v, dur: 0.05 });
-      Object.assign(m, { to: v, dur: Math.max(0.01, at - m.at) });
+      if (m.what === 'fader') { (p.cancelAndHoldAtTime || p.cancelScheduledValues).call(p, at); p.linearRampToValueAtTime(v, at); } else { if (m.curve === 'pow') decks[m.deck].ch.hold?.(+m.what[2], at); sound({ ...m, at, to: v, dur: 0.05, curve: null }); }
+      Object.assign(m, { to: v, dur: Math.max(minDur(m.what, m.from, v, m.urgent), at - m.at) });
     }
     for (let Q = Q0; ; Q += 4) {                                     // hands full, or the new record stops for that one bar (a fill): a bar later
       const [q0, q1] = [0, 1].map(i => dbAt(decks[b].track.an, Math.round(tbar(b, Q)) + i, 1)); if (Q === Q0 && q0 < -10 && q1 > -10) continue;
       const T = timeAt(Q), beat = 60 / clockAt(T).bpm, low = valueAt(b, 'eq0', T) < -1, off = ['eq1', 'eq2', 'filter'].filter(w => Math.abs(valueAt(b, w, T)) > 1e-3);
-      if (!commit([mv(b, 'fader', 1, low ? T - 0.95 : T, 0.2, 'mix', { hold: 0.04 }), ...off.map((w, i) => mv(b, w, 0, T - 0.97 - 0.6 * (off.length - 1 - i), 0.17, 'mix', { urgent: true, hold: 0.03 })), ...lows(a, b, T, 0).slice(1),
+      if (!commit([mv(b, 'fader', 1, low ? T - 0.95 : T, 0.2, 'mix', { hold: 0.04 }), ...off.map((w, i) => mv(b, w, 0, T - 0.97 - 0.6 * (off.length - 1 - i), 0.17, 'mix', { urgent: true, hold: 0.03 })), ...lows(a, b, T).slice(1),
         mv(a, 'fader', 0, T, 0.05, 'mix', { urgent: true }), ...tidy(a, b, T + beat, T + 2 * beat, undefined, trimDb(decks[b]))], { force: Q >= Q0 + 12 })) continue;
       mix.L = (Q - mix.beat) / 4; mix.marks = [[Q, 'Cut']]; return;
     }
@@ -657,10 +668,10 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
       if (!ready() || !loaded()) {                                  // not here yet, or it would not load: the last 4 bars go round again before the music stops
         const X = an.bars - tbar(lead, nextBarBeat) <= 4 ? lineAt(t + 0.1, tb => tb >= 32) : null; if (X != null) jump(X, true); return;
       }
-      // A SKIP cuts on the next bar line, a bar later if the hands are full. A ↓ blends from the next line where the mix or its bass swap starts a 4-bar line of the old
-      // record; with that one's bass gone, or its end near, it echoes out there onto the new one's groove.
-      const quick = want === 'quick', Q = lineAt(Math.max(wantAt + CUT_LEAD, decks[b].setAt + 0.05), tb => !quick || (tb - an.phrase) % 2 === 0);
-      for (let i = 0, M = Q; Q != null && i < 4 && tbar(lead, M) < an.bars; i++, M += quick ? 8 : 4) if (commitMix(M, true, quick ? kindFor() ?? (tbar(lead, M) + QUICK > an.bars || thin(an, tbar(lead, M), 2, 0.6, 0) ? 'echo' : 'quick') : undefined)) return;
+      // A SKIP cuts on the next bar line, a bar later if the hands are full. A ↓ blends so that its bass swap, 2 bars in, lands on a 4-bar line of the old record; with that
+      // one's end near, it echoes out there onto the new one's groove.
+      const quick = want === 'quick', Q = lineAt(Math.max(wantAt + CUT_LEAD, decks[b].setAt + 0.05), tb => !quick || (tb - an.phrase) % 4 === 0);
+      for (let i = 0, M = Q; Q != null && i < 4 && tbar(lead, M) < an.bars; i++, M += quick ? 16 : 4) if (commitMix(M, true, quick ? kindFor() ?? (tbar(lead, M) + QUICK > an.bars ? 'echo' : 'quick') : undefined)) return;
     }
     if (want === 'extend') {                                        // an extend never turns into a mix, unless it's too late to go back 32 bars
       if (plan?.type === 'jump') return; if (plan) cancel(m => m.phase === 'tidy');
@@ -675,9 +686,9 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     if (!loaded()) { if (!asking()) stageA(mode === 'montage'); return; }
     const sync = !next.beatless && blendable();                     // the tempo has come within 4% since the load, or has left it
     if (lit(b, 'sync', Infinity) !== sync && t > decks[b].setAt) commit([mv(b, 'sync', +sync, t + ahead, 0.1, 'prep')]);
-    if (left <= 5) { const Q = lineAt(Math.max(t + (left > 2 ? CUT_LEAD : 0), decks[b].setAt + 0.05)) ?? nextBarBeat; commitMix(Q, false, kindFor(false) || 'one', left <= 2); return; }   // the record is about to end
+    if (left <= 5) { const Q = lineAt(Math.max(t + (left > 2 ? CUT_LEAD : 0), decks[b].setAt + 0.05)) ?? nextBarBeat; commitMix(Q, false, kindFor(false) || 'echo', left <= 2); return; }   // the record is about to end
     const x = aim(); if (!x) return;
-    decks[b].cueBar = x.opt ? x.opt[1] : x.kind === 'echo' || kindFor() || owed() ? cutBar(next.an) : entry(next.an, blendLen());   // (a swap's and a bridge's: from the commit on)
+    decks[b].cueBar = x.opt ? x.opt[1] : x.kind === 'echo' || kindFor() ? cutBar(next.an) : entry(next.an, blendLen());   // (a bridge's: from the commit on)
     if (timeAt(x.M) - t < 10 * bar + 3) commitMix(x.M, asking(), x.kind, false, x.opt);
   }
   function nudge(M) {                                               // (M: 3 bars ahead) toward the next record's tempo like a DJ: a touch of the pitch fader, up to 1/4 BPM,
@@ -687,15 +698,6 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     // A step that is already late (the page was throttled or busy past the lookahead) is skipped: the players would take it late
     // while the clock counts it on time, and the playing record slid off the beat grid (68 ms, measured, in one hidden-tab set).
     if (Math.abs(target - c) > 0.01 && (!live || T > ctx.currentTime + 0.05) && commit([mv(lead, 'tempo', to / an.bpm, T, 60 / c, 'ride', { more: Math.abs(target - to) > 0.01 })], { slack: 0 })) { tempo(to, T); nudged = M; }
-  }
-  function eqRide(M) {                                              // (M: 2 bars ahead) EQ by feel (Dizzy's immersion, Sol Marrow): every 4 bars one mid or high
-    const k = M - mix.beat; if (k % 16 !== 8 || k > 4 * mix.L - 16) return;               // band of one deck moves 50-100% of `ride` dB down over a beat, from a
-    const t = timeAt(M), beat = 60 / clockAt(t).bpm, i = Math.floor(rnd() * 4), db = mix.ride * (0.5 + 0.5 * rnd());   // bar line, and back up to 2 bars later, where the
-    for (const j of [0, 1, 2, 3]) {                                                       // hands are free for it. Never the lows; all back where the recipe has
-      const d = (i + j) % 2, w = `eq${1 + (i + j >> 1) % 2}`, v = valueAt(d, w, t);      // them 2+ bars before the mix ends.
-      if ((log[d][w] || []).some(m => m.phase !== 'tidy' && m.at + m.dur > t - 0.01)) continue;
-      for (const [from, back] of [[0, 8], [0, 6], [4, 8], [4, 6], [0, 4]]) if (commit([mv(d, w, v - db, timeAt(M + from), beat, 'fx', { ride: true }), mv(d, w, v, timeAt(M + Math.min(from + back, 4 * mix.L - 8 - k)), beat, 'fx', { ride: true })])) return;
-    }
   }
   // The closing record, once it is in: it plays about 80 bars alone, or to its outro if that comes first, and ends on a phrase line, best where a break of its own
   // begins; a key (want) asks for the next one. The ending takes 8 bars: the highs close slowly, the bass goes halfway, and the downbeat after them rings out on the echo.
@@ -717,7 +719,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     const d = lead, b = 1 - d, { track } = decks[d], { an } = track, c = an.cues, tb = tbar(d, M + 4), T = timeAt(M + 4), beat = 60 / clockAt(T).bpm, fx = (dd, what, to, at, dur, more) => mv(dd, what, to, at, dur, 'fx', more);
     if (!P.fx || api.calm || plan || want || track.beatless || !c || M - keyBeat < 128) return;
     // Tease: 4 bars into the main break the next record peeks in for 2 bars, lows killed, and goes again.
-    if (c.breakStart != null && tb === c.breakStart + 4 && c.breakLen >= 8 && ready() && loaded() && !next.beatless && blendable() && now() > decks[b].setAt && tbar(d, outBeat()) >= c.drop + 8 && dropAt(0) == null && rnd() < P.fx[3]) {
+    if (c.breakStart != null && tb === c.breakStart + 4 && c.breakLen >= 8 && ready() && loaded() && !next.beatless && blendable() && now() > decks[b].setAt && tbar(d, outBeat()) >= c.drop + 8 && rnd() < P.fx[3]) {
       const end = T + 8 * beat, cueBar = next.an.groove;
       const done = commit([mv(b, 'eq0', -26, T - 1.25, 0.45, 'prep', { by: T - beat }), fx(b, 'play', 1, T - 0.05, 0.1), fx(b, 'fader', 0.7, T, beat), fx(b, 'fader', 0, end - beat, beat), fx(b, 'play', 0, end + 0.7, 0.1), mv(b, 'eq0', 0, end + 2, 0.45, 'tidy')]);
       if (done) {
@@ -728,7 +730,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     if (!onPhrase(d, tb) || tb < an.groove + 8 || tb > c.outro - 4 || c.breaks.some(([s, e]) => tb > s - 4 && tb < e + 8)) return;
     const long = (tb - an.phrase) % 16 === 0;
     if (long && rnd() < P.fx[2] * 16 / Math.max(16, tbar(d, outBeat()) - an.groove)) { commit([fx(d, 'hotcue', 1, timeAt(M), 4 * beat - 0.1, { hold: 0.05, beat: M })]); }
-    else if (long && rnd() < P.fx[0]) commit(lows(d, b, T - beat, 0).slice(0, 1).concat(lows(b, d, T, 0).slice(1)).map(m => ({ ...m, phase: 'fx' })));   // low kill: no bass on beat 4, back on the one
+    else if (long && rnd() < P.fx[0]) commit(lows(d, b, T - beat).slice(0, 1).concat(lows(b, d, T).slice(1)).map(m => ({ ...m, phase: 'fx' })));   // low kill: no bass on beat 4, back on the one
     else if (T - throwAt > 120 && rnd() < P.fx[1] * 32 * beat / 600 && commit([fx(d, 'echo', 0.6, T - beat, 0.08, { hold: 0.05 }), fx(d, 'echo', 0, T, 0.08)])) throwAt = T;   // echo throw on the phrase's last beat
   }
   // A loop roll over the bar from master beat M, with slip: its first beat twice, then that beat's first half four times. The record runs on
@@ -744,17 +746,17 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     const T = timeAt(M), A = decks[lead];
     dbg?.bars.push([T, ctx.currentTime]);
     if (plan?.beat === M) {                                         // the committed change lands here; its moves are already on their way
-      const p = plan, { from, to, L, type, kind, marks } = p; plan = null; const more = p.start();
-      if (p.evs) { p.evs.forEach(ev); play1 = p.play1; decks[to].cameIn = p.cueBar; rushed = null; final = closing && !late; if (!hurry() || p.skip === want || type === 'cut') want = null; mix = { from, to, beat: M, L, type, kind, marks, ...more }; }
+      const p = plan, { from, to, L, type, kind, marks } = p; plan = null; p.start();
+      if (p.evs) { p.evs.forEach(ev); play1 = p.play1; decks[to].cameIn = p.cueBar; rushed = null; final = closing && !late; if (!hurry() || p.skip === want || type === 'cut') want = null; mix = { from, to, beat: M, L, type, kind, marks }; }
     } else if (mix && M >= mix.beat + 4 * mix.L) {                   // the mix is done: the new record leads, the old one stops when the hand gets to it
       decks[mix.from].playing = false; lead = mix.to; leadAt = T; mix = null; hold = 0; const old = next; next = null; play0 = play1; onTrack(old); if (late) { late = false; if (!want) api.request('blend'); }
     } else if (mix) decide();
     else if (A.playing) {
-      if (!plan?.evs && !end?.set && lastOf(lead, 'fader')?.to !== 1) desk('fader', 1, 0.1);   // whatever keys crossed: with no mix on its way the lead is up
+      if (!plan?.evs && !end?.set && lastOf(lead, 'fader')?.to !== 1) desk('fader', 1, 0.1);   // whatever keys crossed: with no mix on its way the lead is up,
+      if (!end) for (const w of ['eq0', 'eq1', 'eq2', 'filter']) { const m = (log[lead][w] || []).findLast(m => m.plan !== plan?.id); if (m?.to && m.phase !== 'desk') [0, 1, 2, 3].some(k => commit([mv(lead, w, 0, timeAt(M + k), 0.5, 'tidy')], { slack: 0 })); }   // and full, whatever is planned next (tried on every beat until a hand is free): an echo-out or a low kill that was called off had begun to thin it. (The listener's own hand on the desk stays.)
       if (final) close(M); else { decide(); nudge(M + 12); decorate(M + 8); }
       if (tbar(lead, M) >= A.track.an.bars) play(lead, A.track, A.track.an.groove, M, A.trim);   // it ran out (the page was held up, or nothing would load): round from its groove, never silence
     }
-    if (mix?.ride && !mix.short) eqRide(M + 8);
     onBar(M / 4, T);
   }
   function pump(h) {
@@ -770,15 +772,15 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     if (!t.buffer) { if (!loads.has(t)) loads.set(t, fill(t, live && typeof Worker === 'function').finally(() => loads.delete(t))); await loads.get(t); }
     return t;
   }
-  async function fill(t, worker) {                                  // (t.own: not one of Lyria's, so mastered already)
+  async function fill(t, worker) {                                  // (t.own: not one of Lyria's, so mastered already. No `bands`: a song stored before 25 Dec 2026, measured again)
     const buffer = await share(await load(t), ctx), chans = [...Array(buffer.numberOfChannels)].map((_, i) => buffer.getChannelData(i));
-    const job = { chans, sr: buffer.sampleRate, bpm: t.bpm, known: !!t.an, air: t.own ? 0 : AIR_DB }, r = worker ? await inWorker(job).catch(() => null) : measure(job);
+    const job = { chans, sr: buffer.sampleRate, bpm: t.bpm, known: t.an?.bands !== undefined, air: t.own ? 0 : AIR_DB }, r = worker ? await inWorker(job).catch(() => null) : measure(job);
     if (!r) return fill(t, false); const { back, ...found } = r; back?.forEach((x, i) => chans[i].set(x)); Object.assign(t, found, { buffer });
   }
   function beatless(t) {                                            // a beatless record's grid is invented: lay it on the master tempo, so it plays at
     t.an0 ??= t.an; const { an0 } = t, bpm = clockAt(Infinity).bpm, bars = Math.floor((an0.dur - 0.1) * bpm / 240);       // its own speed and keeps bars
     const onto = v => Float32Array.from({ length: bars }, (_, b) => v[Math.max(0, Math.min(an0.bars - 1, Math.round(b * an0.bpm / bpm - an0.first * an0.bpm / 240)))]);
-    t.an = { ...an0, bpm, first: 0, phrase: 0, groove: 0, bars, energy: onto(an0.energy), low: onto(an0.low), bass: onto(an0.bass), lk: an0.lk && onto(an0.lk), cues: { intro: 0, groove: 0, breaks: [], breakStart: null, breakLen: 0, drop: null, fills: [], outro: bars } };
+    t.an = { ...an0, bands: null, bpm, first: 0, phrase: 0, groove: 0, bars, energy: onto(an0.energy), low: onto(an0.low), bass: onto(an0.bass), lk: an0.lk && onto(an0.lk), cues: { intro: 0, groove: 0, breaks: [], breakStart: null, breakLen: 0, drop: null, fills: [], outro: bars } };
   }
   const isMix = p => p?.evs, offsetAt = (D, b) => b >= D.start ? D.offset : D.was ?? D.offset;   // a jump is scheduled 1.2 s before it sounds
   const api = {
@@ -819,7 +821,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     // With nothing cued yet it waits for cue(). onEnd() is called once the last record has rung out.
     last() { if (closing) return; const p = mix || (landing() && plan); closing = true; late = !!p && book?.track(decks[p.to].track.id)?.e > 6.5; if (mix) final = !late; else if (!late) api.request('blend'); },
     get closing() { return closing; }, get final() { return final; },   // final: the record playing, or coming in, is the last one
-    keyed() { keyBeat = beatAt(now()); if (plan?.type === 'tease') cancel(m => m.phase !== 'fx'); else drop(m => m.phase !== 'fx' || m.ride); },   // a key was pressed: no decorative move for 32 bars
+    keyed() { keyBeat = beatAt(now()); if (plan?.type === 'tease') cancel(m => m.phase !== 'fx'); else drop(m => m.phase !== 'fx'); },   // a key was pressed: no decorative move for 32 bars
     get wanted() { return want; },
     // What the DJ is getting ready, from the commit (8 bars ahead) to the end of the mix: { kind, from, to (tracks), bars until it lands
     // (below 0 once it runs), L, next: { text, bars } | null }, e.g. next = { text: 'Bass swap', bars: 8 }. null: nothing committed.

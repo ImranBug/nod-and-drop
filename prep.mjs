@@ -8,7 +8,7 @@
 // and the page can't drift apart; when either changes, run it again.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { execFileSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { analyse, cuesOf, keyOf, createDecks, PERSONA, GENRES, TAIL, B as bpmKnob } from './public/dj-engine.js'; import { loudnessTrim } from './public/dj-sound.js'; import { roleOf } from './public/dj-taste.js'; import { pack } from './public/dj-mixes.js'; import { fakeContext } from './test/set-sim.mjs';
+import { analyse, cuesOf, keyOf, createDecks, PERSONA, GENRES, B as bpmKnob } from './public/dj-engine.js'; import { loudnessTrim } from './public/dj-sound.js'; import { roleOf } from './public/dj-taste.js'; import { pack } from './public/dj-mixes.js'; import { fakeContext } from './test/set-sim.mjs';
 
 const ROOT = import.meta.dirname, CRATE = path.join(ROOT, 'crate'), CACHE = path.join(ROOT, 'data', 'prep'), OUT = path.join(ROOT, 'public', 'dj-mixes.json'), FACTS = path.join(ROOT, 'public', 'dj-records.json'), SR = 48000, THREADS = 3, AUDIO = /\.(mp3|wav|m4a|aac|flac|ogg)$/i;
 // Band edges, Hz: the usual seven, cut at the mixer's isolator crossovers (220 and 2500 Hz) too, so that each band sits behind one EQ knob.
@@ -109,17 +109,16 @@ export const facts = ms => ({ code: CODE, records: Object.fromEntries(ms.map(([t
 const cached = t => { try { const c = JSON.parse(fs.readFileSync(t.cache, 'utf8')); return c.key === t.key ? c : null; } catch { return null; } };
 
 // ---------- what the mixer does to both, bar by bar ----------
-// The moves of the engine's own blend() for a length and a family (RECIPE), taken from a run of the real decks on two blank records without sound:
+// The moves of the engine's own blend() for a length, taken from a run of the real decks on two blank records without sound:
 // [{ deck: 'A'|'B', what, from, to, at, dur }], in beats from the start of the mix.
-// drop: of a drop mix instead (breakSwap()), that many bars before the drop.
-async function blendMoves(L, genre, drop) {
-  const { ctx, clock, P } = fakeContext(), was = PERSONA.general, flat = new Float32Array(400).fill(1), warn = console.warn; console.warn = () => {}; PERSONA.general = { ...was, blend: L, play: drop ? 0.5 : 0, cut: 0 };
-  const at = 240, cues = { intro: 0, groove: 0, breaks: drop ? [[at - drop, at]] : [], breakStart: drop ? at - drop : null, breakLen: drop || 0, drop: drop ? at : null, fills: [], outro: 400 }, book = drop ? { track: () => ({ bars: 400, first: 0, phrase: 0, stay: 0 }), options: () => [], drops: () => [[at - drop, 0, drop, 99]] } : null;
-  const rec = id => ({ id, title: id, genre, lanes: {}, bpm: 128, point: {}, trim: 1, buffer: P, an: { bpm: 128, first: 0, bars: 400, phrase: 0, groove: 0, dur: 750, energy: flat, low: flat, bass: flat, peaks: flat, key: {}, cues } });
+async function blendMoves(L, shut) {
+  const { ctx, clock, P } = fakeContext(), was = PERSONA.general, flat = new Float32Array(400).fill(1), warn = console.warn; console.warn = () => {}; PERSONA.general = { ...was, blend: L, play: 0 };
+  const cues = { intro: 0, groove: 0, breaks: [], breakStart: null, breakLen: 0, drop: null, fills: [], outro: 400 }, book = { track: () => ({ bars: 400, first: 0, phrase: 0, stay: 0 }), options: () => [], misfit: () => +!!shut };
+  const rec = id => ({ id, title: id, genre: 'Techno', lanes: {}, bpm: 128, point: {}, trim: 1, buffer: P, an: { bpm: 128, first: 0, bars: 400, phrase: 0, groove: 0, dur: 750, energy: flat, low: flat, bass: flat, peaks: flat, key: {}, cues } });
   const eng = await createDecks(ctx, { persona: 'general', rnd: () => 0.99, load: async () => P, book }); await eng.start(rec('a')); await eng.cue(rec('b'));
-  let ev, t = 0; const on = () => { clock.t = t; eng.run(t + 1.2); t += 0.5; }; while (t < 600 && !(ev = eng.events.find(e => e.type === (drop ? 'swap' : 'blend')))) on(); for (const end = t + 240 * L / 128 + 10; t < end;) on();
+  let ev, t = 0; const on = () => { clock.t = t; eng.run(t + 1.2); t += 0.5; }; while (t < 600 && !(ev = eng.events.find(e => e.type === 'blend'))) on(); for (const end = t + 240 * L / 128 + 10; t < end;) on();
   const seen = new Map(), Q = 4 * Math.round(eng.beat(ev.at).pos / 4), pos = s => eng.beat(s).pos - Q; PERSONA.general = was; console.warn = warn;
-  for (let u = ev.at - 20; u < t; u += 3) for (const m of eng.moves(u)) if (/^(fader|eq\d|filter)$/.test(m.what) && m.phase !== 'tidy') seen.set(m.id, { deck: 'AB'[m.deck], what: m.what, from: m.from, to: m.to, at: pos(m.at + u), dur: pos(m.at + u + m.dur) - pos(m.at + u) });
+  for (let u = ev.at - 20; u < t; u += 3) for (const m of eng.moves(u)) if (/^(fader|eq\d|filter)$/.test(m.what) && m.phase !== 'tidy') seen.set(m.id, { deck: 'AB'[m.deck], what: m.what, from: m.from, to: m.to, curve: m.curve, at: pos(m.at + u), dur: pos(m.at + u + m.dur) - pos(m.at + u) });
   return [...seen.values()].filter(m => m.at > -32).sort((p, q) => p.at - q.at);
 }
 // What those moves do to each band's power, per bar of the mix and the 16 after it, on either deck. The knobs ease as dj-sound.js eases them (a third
@@ -128,16 +127,16 @@ const MID = BANDS.map(([u, v]) => Math.sqrt(u * v)), AFTER = 16;
 export function gains(moves, L) {
   const g = { A: [], B: [] }, dt = 1 / 16, spb = 60 / 130;
   for (const D of 'AB') {
-    const ms = moves.filter(m => m.deck === D), eq = [1, 1, 1], to = [1, 1, 1], tau = [1, 1, 1]; let fader = null, i = 0, f = 0, f1 = 0, q = 0, q1 = 0, tf = 1;
+    const ms = moves.filter(m => m.deck === D), long = [], eq = [1, 1, 1], to = [1, 1, 1], tau = [1, 1, 1]; let fader = null, i = 0, f = 0, f1 = 0, q = 0, q1 = 0, tf = 1;
     for (let k = -8; k < L + AFTER; k++) {
       const acc = new Float64Array(8);
       for (let s = 0; s < 64; s++) {
         const beat = 4 * k + (s + 0.5) * dt;
         for (; i < ms.length && ms[i].at + (ms[i].what === 'eq0' && ms[i].dur < 0.6 && ms[i].at > 0 ? ms[i].dur - 0.05 : 0) <= beat; i++) {   // (a hard swap sounds on the downbeat, in 40 ms, at the end of the hand's move)
-          const m = ms[i], e = +m.what[2], t = Math.max(0.003, m.dur * spb / 3) / spb;
+          const m = ms[i], e = +m.what[2]; if (m.curve === 'pow') { long[e] = m; continue; } const t = Math.max(0.003, m.dur * spb / 3) / spb;
           if (m.what === 'fader') fader = m; else if (m.what === 'filter') { f1 = m.to > 0 ? 12 * Math.log2(30 * 300 ** m.to / 2) : 0; q1 = m.to > 0 ? 7 * Math.min(1, m.to * 3) : 0; tf = t; } else { to[e] = m.to <= -26 ? 0 : 10 ** (m.to / 20); tau[e] = m.dur < 0.6 && e === 0 ? 0.03 : t; }
         }
-        for (let e = 0; e < 3; e++) eq[e] = to[e] + (eq[e] - to[e]) * Math.exp(-dt / tau[e]); const x = Math.exp(-dt / tf); f = f1 + (f - f1) * x; q = q1 + (q - q1) * x;
+        for (let e = 0; e < 3; e++) { const m = long[e], z = v => (v <= -26 ? 0 : 10 ** (v / 10)); if (m) { const x = Math.min(1, (beat - m.at) / m.dur); eq[e] = to[e] = Math.sqrt(z(m.from) + (z(m.to) - z(m.from)) * x); if (x >= 1) long[e] = null; } else eq[e] = to[e] + (eq[e] - to[e]) * Math.exp(-dt / tau[e]); } const x = Math.exp(-dt / tf); f = f1 + (f - f1) * x; q = q1 + (q - q1) * x;
         const F = fader ? fader.from + (fader.to - fader.from) * Math.min(1, (beat - fader.at) / fader.dur) : +(D === 'A'), fc = 2 * 2 ** (f / 12), Q = 10 ** ((q - 3.0103) / 20);
         for (let b = 0; b < 8; b++) { const r = (MID[b] / fc) ** 2; acc[b] += (F * eq[ISO[b]]) ** 2 * r * r / ((1 - r) ** 2 + r / Q ** 2) / 64; }
       }
@@ -146,25 +145,25 @@ export function gains(moves, L) {
   }
   return { L, ...g };
 }
-export const LENS = [8, 16, 32], BUILDS = [8, 16, 24, 32];           // bars of a blend, and of b's build under a's break in a drop mix
-// schedules()(L, B's genre), or (L, '', build) for a drop mix: the family decides how the basses swap. Families with the same moves share one object, and so the sums made with it.
+export const LENS = [16, 32];                                       // bars of a blend
+// schedules()(L, shut): lengths with the same moves share one object, and so the sums made with it. shut: the leads clash.
 export function schedules() {
   const by = new Map(), same = new Map();
-  return async (L, genre, drop) => { const k = `${L} ${genre} ${drop}`; if (!by.has(k)) { const m = await blendMoves(L, genre, drop), id = JSON.stringify(m.map(x => [x.deck, x.what, x.to, x.at.toFixed(2), x.dur.toFixed(2)])); if (!same.has(id)) same.set(id, { ...gains(m, L), drop }); by.set(k, same.get(id)); } return by.get(k); };
+  return async (L, shut) => { const k = `${L} ${!!shut}`; if (!by.has(k)) { const m = await blendMoves(L, shut), id = JSON.stringify(m.map(x => [x.deck, x.what, x.to, x.at.toFixed(2), x.dur.toFixed(2)])); if (!same.has(id)) same.set(id, gains(m, L)); by.set(k, same.get(id)); } return by.get(k); };
 }
 
 // ---------- what a mix costs ----------
 // Weights out of 100 (research/auto-dj.md §5b; starting values, not learned). soft(): every cost grows smoothly, half of it at `half`, because
 // choices tuned to a threshold land just under it and don't sound better.
-export const WEIGHTS = { level: 20, low: 18, arrival: 18, lead: 14, timbre: 10, rhythm: 8, harmony: 6, mud: 6 };
+export const WEIGHTS = { level: 18, low: 18, body: 16, arrival: 12, step: 10, lead: 10, timbre: 6, rhythm: 4, harmony: 4, mud: 2 };
 const soft = (x, half) => x > 0 ? x * x / (x * x + half * half) : 0, pct = (a, q) => Float64Array.from(a).sort()[Math.min(a.length - 1, Math.floor(q * a.length))];
 const VEC = 10, SD = [3, 3, 4, 3, 3, 4, 4, 5, 7, 0.8];                // timbre: the 8 bands against the bar's loudness, the pitched part, onsets per beat; SD: their usual spread (dB)
 // A measured record, ready to score: power per band at the channel, its own groove level and bass (G, GL: the 70th percentile of its bars, dB), and
 // per bar how much changes there, 4 bars against the 4 before (nov: anything; rise: what is added, its bassline above all).
 export function record(meta, m) {
-  const { an } = m, n = an.bars, p = new Float64Array(n * 8), lk = new Float64Array(n), lo = new Float64Array(n), vec = new Float64Array(n * VEC), nov = new Float64Array(n + 1), rise = new Float64Array(n + 1);
+  const { an } = m, n = an.bars, p = new Float64Array(n * 8), lk = new Float64Array(n), lo = new Float64Array(n), vec = new Float64Array(n * VEC), nov = new Float64Array(n + 1), rise = new Float64Array(n + 1), four = [0, 1, 2, 3].map(() => new Float64Array(n));
   for (let b = 0; b < n; b++) {
-    for (let i = 0; i < 8; i++) { p[b * 8 + i] = pw(m.b8[b][i] + m.trim); lk[b] += KW[i] * p[b * 8 + i]; if (i < 3) lo[b] += p[b * 8 + i]; }
+    for (let i = 0; i < 8; i++) { p[b * 8 + i] = pw(m.b8[b][i] + m.trim); lk[b] += KW[i] * p[b * 8 + i]; if (i < 3) lo[b] += p[b * 8 + i]; four[i >> 1][b] += p[b * 8 + i]; }
   }
   const G = db(pct(lk, 0.7)), GL = db(pct(lo, 0.7));
   for (let b = 0; b < n; b++) { for (let i = 0; i < 8; i++) vec[b * VEC + i] = Math.max(-40, db(p[b * 8 + i]) - G); vec[b * VEC + 8] = Math.max(-40, m.ton[b] + m.trim - G); vec[b * VEC + 9] = m.on[b]; }
@@ -174,24 +173,24 @@ export function record(meta, m) {
     nov[b] = soft(Math.sqrt(any), 1); rise[b] = Math.max(soft(Math.sqrt(up), 1), soft(bass, 4));
   }
   const notes = new Float64Array(36); let lead = 0; for (let b = 0; b < n; b++) { const w = heard(m.ton[b] + m.trim - G); lead += w / n; for (let i = 0; i < 36; i++) notes[i] += w * m.ch[b][i]; }   // the notes of the whole record, and how much of it has a lead
-  return { ...meta, ...m, bars: n, bpm: an.bpm, p, lk, lo, vec, nov, rise, G, GL, notes, lead, memo: { A: new Map(), B: new Map() } };
+  return { ...meta, ...m, bars: n, bpm: an.bpm, p, lk, lo, four, own: four.map(v => db(pct(v, 0.7))), vec, nov, rise, G, GL, notes, lead, memo: { A: new Map(), B: new Map() } };
 }
 // One deck's part of a mix that starts on its bar s, after its faders and EQ: loudness, bass, low mids (power) and pitched part (dB) per bar, its
 // notes while they are heard, its hats in the middle half, and its timbre just outside the mix.
 function side(t, D, s, S) {
   let m = t.memo[D].get(S); if (!m) t.memo[D].set(S, m = []); if (m[s]) return m[s];
-  const { L } = S, n = L + AFTER, r = { lk: new Float64Array(n), lo: new Float64Array(n), mud: new Float64Array(L), ton: new Float64Array(L).fill(-90), ch: new Float64Array(36), hat: new Float64Array(FOLD), hats: 0, vec: new Float64Array(VEC) };
+  const { L } = S, n = L + AFTER, r = { lk: new Float64Array(n), lo: new Float64Array(n), z: [new Float64Array(n), new Float64Array(n)], four: [0, 1, 2, 3].map(() => new Float64Array(n)), mud: new Float64Array(L), ton: new Float64Array(L).fill(-90), ch: new Float64Array(36), hat: new Float64Array(FOLD), hats: 0, vec: new Float64Array(VEC) };
   for (let k = 0; k < n && s + k < t.bars; k++) {
-    const g = S[D][k], o = (s + k) * 8; for (let i = 0; i < 8; i++) { const v = t.p[o + i] * g[i]; r.lk[k] += KW[i] * v; if (i < 3) r.lo[k] += v; }
+    const g = S[D][k], o = (s + k) * 8; for (let i = 0; i < 8; i++) { const v = t.p[o + i] * g[i]; r.lk[k] += KW[i] * v; r.four[i >> 1][k] += v; if (i < 3) r.lo[k] += v; else r.z[ISO[i] - 1][k] += v; }
     if (k >= L) continue; r.mud[k] = t.p[o + 3] * g[3]; r.ton[k] = t.ton[s + k] + t.trim + db(g[4]); const w = heard(r.ton[k] - t.G); for (let i = 0; i < 36; i++) r.ch[i] += w * t.ch[s + k][i];
     if (k >= L / 4 && k < 3 * L / 4) r.hats += (t.p[o + 6] + t.p[o + 7]) / (L / 2);
   }
   for (let q = Math.floor((s + L / 4 - t.an.phrase) / 8); q <= Math.floor((s + 3 * L / 4 - 1 - t.an.phrase) / 8); q++) if (t.fold[q]) for (let i = 0; i < FOLD; i++) r.hat[i] += t.fold[q][i];
   const mean = r.hat.reduce((a, b) => a + b, 0) / FOLD; let len = 0; for (let i = 0; i < FOLD; i++) { r.hat[i] -= mean; len += r.hat[i] ** 2; } for (let i = 0; i < FOLD; i++) r.hat[i] /= Math.sqrt(len) || 1;
-  const v0 = Math.max(0, Math.min(t.bars - 8, D === 'B' ? s + L : (S.drop && t.an.cues.breaks.find(([x, e]) => s >= x && s < e)?.[0] || s) - 8));   // (a drop mix starts in a's break: a as it was before that)
+  const v0 = Math.max(0, Math.min(t.bars - 8, D === 'B' ? s + L : s - 8));
   for (let b = v0; b < v0 + 8; b++) for (let i = 0; i < VEC; i++) r.vec[i] += t.vec[b * VEC + i] / 8 / SD[i];
   r.by4 = Float64Array.from({ length: n }, (_, k) => k < 3 ? 0 : (r.lk[k - 3] + r.lk[k - 2] + r.lk[k - 1] + r.lk[k]) / 4);   // 4 bars up to k
-  r.lk8 = db(t.lk.slice(v0, v0 + 8).reduce((a, b) => a + b, 0) / 8); return m[s] = r;
+  const mean8 = l => db(l.slice(v0, v0 + 8).reduce((a, b) => a + b, 0) / 8); r.lk8 = mean8(t.lk); r.four8 = t.four.map(mean8); return m[s] = r;
 }
 // How much of a lead a pitched part at this level is (dB against the groove): half at -20, none at -30. A record's own lead sits around -14.
 const heard = x => 1 / (1 + Math.exp(-(x + 20) / 2.5));
@@ -205,30 +204,36 @@ const clash = (x, y, a, b) => {
   return Math.max(hi > lo ? (hi - here) / (hi - lo) : 0, Math.abs(r / 3 - Math.round(r / 3)) > 0.3 ? 0.75 : 0);
 };
 // The mix of a (from its bar out) and b (from its bar cue): { score: 0..100, cost: each term 0..1 }. Any two bars will do, also bad ones.
-// In a drop mix a's own break plays until the drop, so level and bass count from there.
 export function score(a, b, out, cue, S, W = WEIGHTS) {
-  const A = side(a, 'A', out, S), B = side(b, 'B', cue, S), { L, drop: from = 0 } = S, swap = from || L / 2, G = (a.G + b.G) / 2, gl = pw((a.GL + b.GL) / 2), c = {};
+  const A = side(a, 'A', out, S), B = side(b, 'B', cue, S), { L } = S, swap = L / 2, G = (a.G + b.G) / 2, gl = pw((a.GL + b.GL) / 2), c = {};
   let least = Infinity, one = Infinity, gone = 0, both = 0, leads = 0, mud = 0;
   for (let k = 0; k < L + AFTER; k++) {
-    if (k > from + 2 && k < L + 8) least = Math.min(least, A.by4[k] + B.by4[k]);
-    if (k > from && k < L + 8) one = Math.min(one, A.lk[k] + B.lk[k]);
-    const x = A.lo[k], y = B.lo[k]; gone += (k < from ? 0 : k < L + 8 ? 1 : 0.5) * soft(-3 - db((x + y) / gl), 4); if (k >= L) continue;
+    if (k > 2 && k < L + 8) least = Math.min(least, A.by4[k] + B.by4[k]);
+    if (k > 0 && k < L + 8) one = Math.min(one, A.lk[k] + B.lk[k]);
+    const x = A.lo[k], y = B.lo[k]; gone += (k < L + 8 ? 1 : 0.5) * soft(-3 - db((x + y) / gl), 4); if (k >= L) continue;
     both += Math.max(x, y) > gl / 16 ? Math.min(x, y) / Math.max(x, y) : 0; leads += heard(Math.min(A.ton[k], B.ton[k]) - G);
     const u = A.mud[k], v = B.mud[k]; if (Math.max(u, v) > 0) mud += Math.min(u, v) / Math.max(u, v) / L;
   }
   // Level held: the quietest 4 bars from the first to 8 past the mix, and the quietest single one (a record's own stop for a bar is a hole there); where b
   // lands, on its own; half as bad, a step between before and after (A4, B1).
   c.level = or(soft(G - db(least) - 0.5, 2.5), 0.8 * soft(G - db(one) - 2, 3), soft(b.G - B.lk8 - 0.5, 2), 0.5 * soft(Math.abs(B.lk8 - A.lk8) - 1, 3));
-  c.low = or(soft(gone, 2), soft(both, 1.5));                       // bars without bass, up to 16 past the mix, or with two
+  // Bars without bass, up to 16 past the mix, or with two; and a floor that sags because b's bass is thinner than a's, however loud the rest is (the engine opens b's low by up to 4 dB).
+  c.low = or(soft(gone, 2), soft(both, 1.5), 0.8 * soft(A.four8[0] - B.four8[0] - 2, 4));
+  // The body: what drains away. In each of four bands (under 150 Hz, to 500, to 2500, above) the weakest 4 bars from the bass swap to 8 past the mix, against what a had before it and b
+  // has in its own groove, whichever is less: a's melody out, b's not in yet, or only a kick where both have hats.
+  let bare = 0; for (let w = 0; w < 4; w++) { const y = Math.min(A.four8[w], b.own[w]); for (let k = swap; k <= L + 4; k++) { let s = 0; for (let j = k; j < k + 4; j++) s += A.four[w][j] + B.four[w][j]; bare = Math.max(bare, y - db(s / 4) - (w ? 4 : 3)); } }
+  c.body = soft(bare, 4);
   // Arrival (A2, A5): half for what b brings in on the bass swap, half for a section of a that ends there or with the mix.
   c.arrival = 1 - b.rise[cue + swap] / 2 - Math.max(a.nov[out + swap], a.nov[out + L]) / 2;
+  // A band that falls within a bar and stays down for 4 (the mids at the bass swap, the hats at the end), beyond what the record that has the floor does by itself.
+  let fall = 0; for (const z of [0, 1]) for (let k = 4; k <= Math.min(L + 4, L + AFTER - 4); k++) { const f = p => { const m = (x, y) => { let s = 0; for (let i = x; i < y; i++) s += p(i) / (y - x); return db(s); }; return Math.max(0, Math.min(m(k - 4, k) - m(k, k + 4), m(k - 1, k) - m(k, k + 1))); }; fall = Math.max(fall, f(i => A.z[z][i] + B.z[z][i])); }
+  c.step = soft(fall, 3);
   c.lead = soft(leads, 5);                                          // bars with two leads (B3): each counts by the level of the quieter one
   c.harmony = leads > 0.3 ? clash(A.ch, B.ch, a, b) * c.lead : 0;    // their notes
   let d = 0, h = 0; for (let i = 0; i < VEC; i++) d += (A.vec[i] - B.vec[i]) ** 2 / VEC; for (let i = 0; i < FOLD; i++) h += A.hat[i] * B.hat[i];
   d = Math.sqrt(d) - STEP; c.timbre = soft(d > 0 ? d : -d / 2, STEP); c.rhythm = Math.min(1, 1 - h) * heard(Math.min(db(A.hats), db(B.hats)) - G); c.mud = mud;
-  // And plain points: 5 per 1% of tempo change over 2%, up to 20 for either record off its phrase line, 1 per 8 bars of b's start skipped after 16. A drop mix lands
-  // on two sections' starts, on a phrase line or not; there the start skipped counts from b's middle on, twice, so that little of a record is wasted.
-  let cost = 5 * Math.max(0, 100 * Math.abs(a.bpm / b.bpm - 1) - 2) + (from ? Math.max(0, cue - b.bars / 2) / 4 : 20 * (off(a, out) + off(b, cue)) + Math.max(0, cue - 16) / 8); for (const k in W) cost += W[k] * c[k];
+  // And plain points: 5 per 1% of tempo change over 2%, up to 20 for either record off its phrase line, 1 per 8 bars of b's start skipped after 16.
+  let cost = 5 * Math.max(0, 100 * Math.abs(a.bpm / b.bpm - 1) - 2) + 20 * (off(a, out) + off(b, cue)) + Math.max(0, cue - 16) / 8; for (const k in W) cost += W[k] * c[k];
   return { score: 100 - cost, cost: c };
 }
 // The loudness (power) of every bar of that mix and the 16 after it, as predicted: what a render is checked against.
@@ -255,17 +260,6 @@ export function options(a, b, S) {
   return [...best.values()];
 }
 
-// The drop mixes of a pair (breakSwap() in the engine): b's build runs, without its lows, under the end of a break of a, and b's drop, or its groove after a
-// lowless start, lands where a's would have. For each break of a the best one, [out, in, bars to the drop, score]. b has 72+ bars left before its outro.
-export function drops(a, b, S) {
-  const long = ([s, e]) => e - s >= 8, { groove, cues } = b.an, to = [[0, groove], ...cues.breaks].filter(([s, e]) => long([s, e]) && e + 72 <= cues.outro);
-  return a.an.cues.breaks.filter(x => long(x) && x[1] + 12 <= a.bars).flatMap(([s, e]) => {
-    const all = to.flatMap(([u, v]) => BUILDS.filter(k => k <= Math.min(e - s, v - u)).map(k => { const { score: x, cost } = score(a, b, e - k, v - k, S[k]); return [e - k, v - k, k, cost.level > 0.3 || cost.low > 0.3 ? 0 : x - (u ? 0 : 12)]; }));   // its groove, not a drop of its own: 12 points less
-    return all.length ? [all.reduce((p, q) => (q[3] > p[3] ? q : p))] : [];
-  }).filter(o => o[3] >= CLEAN).map(o => [...o.slice(0, 3), Math.round(o[3])]);
-}
-const CLEAN = 65;
-
 // What each record is like next to the others: e, its energy from 1 to 10 among the records it can meet; top, how loud and busy it is over 6 kHz, 0..1
 // over the whole crate; knobs, the three of the style map that these numbers can tell (tempo; brightness, r = 0.6 with the styles' own points; hats,
 // 0.4), spread over the crate as the styles' points are. The others (acid, pads, mood, swing, ...) could not be told apart honestly.
@@ -286,11 +280,12 @@ export function entries(R) {
 // How far from in tune two whole records are, 0..1; null when one of them has too few notes to tell. The same both ways round.
 export const misfit = (a, b) => (Math.min(a.lead, b.lead) < 0.1 ? null : clash(a.notes, b.notes, a, b));
 export async function table(R) {
-  const S = schedules(), D = {}, mixes = {}, land = {}; for (const k of BUILDS) D[k] = await S(k + TAIL, '', k);
-  for (const b of R) { const s = {}; for (const L of LENS) s[L] = await S(L, b.genre); for (const a of R) if (meets(a, b)) { const d = drops(a, b, D); if (d.length) (land[a.id] ??= {})[b.id] = d; (mixes[a.id] ??= {})[b.id] = options(a, b, s).sort((x, y) => x[2] - y[2] || x[0] - y[0]).map(([o, i, L, v]) => [o, i, L, Math.max(0, Math.round(v))]); } }
+  const S = schedules(), mixes = {};
+  const sch = [{}, {}]; for (const L of LENS) for (const x of [0, 1]) sch[x][L] = await S(L, !!x);
+  for (const b of R) { for (const a of R) if (meets(a, b)) { const s = sch[+(misfit(a, b) > 0.5 || !!(a.vocal && b.vocal))]; (mixes[a.id] ??= {})[b.id] = options(a, b, s).sort((x, y) => x[2] - y[2] || x[0] - y[0]).map(([o, i, L, v]) => [o, i, L, Math.max(0, Math.round(v))]); } }
   // tune: a line for each record, a digit (0 in tune, 9 not) for each one before it; '-': not known, or too far apart in tempo to be blended.
   const tracks = entries(R), order = Object.keys(tracks).map(id => R.find(t => t.id === id)), tune = order.map((a, i) => order.slice(0, i).map(b => { const v = a.beatless || b.beatless || Math.abs(a.bpm / b.bpm - 1) > 0.08 ? null : misfit(a, b); return v == null ? '-' : Math.round(9 * v); }).join(''));
-  return { v: 1, tracks, mixes, drops: land, tune };
+  return { v: 1, tracks, mixes, tune };
 }
 
 if (!isMainThread && workerData?.prep) {

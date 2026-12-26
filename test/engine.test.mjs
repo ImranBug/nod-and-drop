@@ -1,8 +1,8 @@
 // The engine's music craft (DJ-PLAN §4.1), checked on synthetic records, on the real crate (decoded once, about 20 s) and in
 // simulated one-hour sets (test/set-sim.mjs). Sound itself (levels, kicks, echo tails) is checked by `npm run ear`.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { analyse, createDecks, PERSONA, NEIGHBOURS, TAIL, FAMILY, GENRES, arcAt } from '../public/dj-engine.js';
-import { loadCrate, simulate, defaultPick, inLane, isFar, kin, fakeContext, lcg, barAt, BOOK } from './set-sim.mjs'; import { openBook } from '../public/dj-mixes.js'; import { FITTS } from '../public/dj-hands.js';
+import { analyse, createDecks, PERSONA, NEIGHBOURS, FAMILY, GENRES, arcAt } from '../public/dj-engine.js';
+import { loadCrate, simulate, defaultPick, inLane, isFar, kin, fakeContext, lcg, barAt, BOOK } from './set-sim.mjs'; import { openBook } from '../public/dj-mixes.js'; import { FITTS } from '../public/dj-hands.js'; import { createChannel } from '../public/dj-sound.js';
 
 console.warn = () => {};                                             // no audio worklets in Node
 const C = loadCrate(), by = id => C.find(t => t.id === id), med = a => [...a].sort((x, y) => x - y)[a.length >> 1], LANES = ['psy', 'techno', 'house', 'melodic', 'trance'];
@@ -105,9 +105,9 @@ test('a cut comes in on a phrase at full level, its first 2 bars as loud as the 
   }
   assert.ok(quiet <= 2, `${quiet} records have no phrase at full level`);
 });
-test('keys: RIGHT blends at the next phrase in half the DJ\'s length, DOWN quickly, with the new record\'s groove on the bass swap; a SKIP to a record not yet loaded still cuts at once', async () => {
-  for (const [want, kind, L] of [['blend', 'blend', 8], ['short', 'blend', 8], ['quick', 'quick', 6]]) { const d = await decks(by('concrete'), by('warehouse-lights'), { persona: 'otto' }); d.run(20); d.eng.request(want); d.run(40); const [e] = d.eng.events; assert.deepEqual([e?.type, e?.kind, e?.L], ['blend', kind, L]); assert.ok(e.at - 20 < (want === 'quick' ? 3 : 8) * 240 / 130 + 3);
-    if (want === 'quick') { const { an } = by('warehouse-lights'), b = Math.max(2, e.cueBar + 2); assert.ok((b - an.phrase) % 8 === 0 && b >= an.groove, `the swap is on its bar ${b}`); assert.ok(d.moves.some(m => m.deck === 1 && m.what === 'eq0' && m.to === 0 && near(m.at + m.dur, e.at + 2 * 240 / e.bpm, 0.02)), 'the basses swap on bar 2'); } }
+test('keys: RIGHT blends at the next phrase over 16 bars, DOWN quickly, with the new record\'s groove on the bass swap; a SKIP to a record not yet loaded still cuts at once', async () => {
+  for (const [want, kind, L] of [['blend', 'blend', 16], ['short', 'blend', 16], ['quick', 'quick', 8]]) { const d = await decks(by('concrete'), by('warehouse-lights'), { persona: 'otto' }); d.run(20); d.eng.request(want); d.run(40); const [e] = d.eng.events; assert.deepEqual([e?.type, e?.kind, e?.L], ['blend', kind, L]); assert.ok(e.at - 20 < (want === 'quick' ? 4 : 8) * 240 / 130 + 3);
+    if (want === 'quick') { const { an } = by('warehouse-lights'), b = Math.max(4, e.cueBar + 4); assert.ok((b - an.phrase) % 8 === 0 && b >= an.groove, `the swap is on its bar ${b}`); assert.ok(d.moves.some(m => m.deck === 1 && m.what === 'eq0' && m.to === 0 && near(m.at + m.dur, e.at + 4 * 240 / e.bpm, 0.02)), 'the basses swap on bar 4'); } }
   const d = await decks(by('concrete'), by('warehouse-lights')); d.run(20); const c = d.eng.cue(d.buf(by('acid-rain'))); d.eng.request('cut'); await c; d.run(40);
   const [e] = d.eng.events, beat = 60 / 130; assert.equal(e.to, 'acid-rain'); assert.ok(e.at - 20 >= 1.8 && e.at - 20 < 1.8 + 8 * beat, `${e.at - 20} s`); const s = d.eng.decks(e.at - beat + 1e-3)[1]; assert.deepEqual([s.fader, ...s.eq, s.filter], [1, 0, 0, 0, 0]);
 });
@@ -126,20 +126,8 @@ test('an extend jumps back 32 bars instead of mixing, even when the mix was due'
   const d = await decks(by('concrete'), by('warehouse-lights'), { persona: 'otto' }), w = d.eng.where(1), due = (w.bar + w.mixIn) * 240 / by('concrete').an.bpm;
   d.run(due - 6); d.eng.request('extend'); d.run(due + 30); assert.ok(d.moves.some(m => m.what === 'jump')); assert.equal(d.eng.events.length, 0); d.run(due + 90); assert.equal(d.eng.events.length, 1);
 });
-test('a drop mix: the table\'s, with the basses swapped where the old record\'s break ends and the new one\'s drop or groove begins; for every DJ, one mix in 4 at most (Elio 3), never while working', async () => {
-  let n = 0, own = 0, all = 0;
-  for (const [persona, style] of Object.entries(HOME)) for (const calm of [false, true]) {
-    const { mixes, moves } = await simulate({ persona, style, minutes: 120, seed: 1, pick: a => { a.eng.calm = calm; return defaultPick(a); } }), sw = mixes.flatMap((m, i) => (m.type === 'swap' ? [i] : [])); if (calm) { assert.equal(sw.length, 0, persona); continue; }
-    sw.forEach((i, j) => {
-      const m = mixes[i], k = m.L - TAIL, a = by(m.from), b = by(m.to), drop = m.fromBar + k, tag = `${persona}: ${m.from} > ${m.to}`; if (j) assert.ok(i - sw[j - 1] >= (PERSONA[persona].bd ? 3 : 4), `${tag}: ${i - sw[j - 1]} mixes after the last`);
-      assert.ok(BOOK.drops(a.id, b.id).some(o => o[0] - barOff(a) === m.fromBar && o[1] - barOff(b) === m.cueBar && o[2] === k), `${tag}: not in the table`); assert.ok(a.an.cues.breaks.some(([, e]) => Math.abs(e - drop) <= 1), `${tag}: ${drop} is not the end of a break`);
-      assert.ok(moves.some(x => x.what === 'eq0' && x.to === 0 && near(x.at, m.at + k * 240 / m.bpm, 0.5)), tag); n++; own += b.an.cues.breaks.some(([, e]) => Math.abs(e - m.cueBar - k) <= 1);
-    }); all += mixes.length;
-  }
-  console.log(`# drop mixes: ${n} of ${all}, ${own} on a drop of the new record`); assert.ok(n >= 0.05 * all && own > 0);
-});
 test('a cut, and a mix in a montage, brings a record in on its drop: with half of it left to play, or 40 bars in a montage', async () => {
-  const an = by('concrete').an, flat = new Float32Array(200).fill(1), rec = (id, breaks) => ({ ...by('warehouse-lights'), id, an: { ...an, bars: 200, phrase: 0, groove: 8, energy: flat, low: flat, bass: flat, loud: undefined, mid: undefined, cues: { intro: 0, groove: 8, breaks, breakStart: null, breakLen: 0, drop: breaks.at(-1)?.[1] ?? null, fills: [], outro: 200 } } });
+  const an = by('concrete').an, flat = new Float32Array(200).fill(1), rec = (id, breaks) => ({ ...by('warehouse-lights'), id, an: { ...an, bars: 200, phrase: 0, groove: 8, energy: flat, low: flat, bass: flat, bands: undefined, loud: undefined, mid: undefined, cues: { intro: 0, groove: 8, breaks, breakStart: null, breakLen: 0, drop: breaks.at(-1)?.[1] ?? null, fills: [], outro: 200 } } });
   for (const [breaks, bar] of [[[[32, 36], [80, 96], [128, 152]], 96], [[[128, 152]], 8], [[[80, 92]], 8], [[], 8]]) { const d = await decks(by('undertow'), rec('n', breaks), { persona: 'dizzy' }); d.run(20); d.eng.request('cut'); d.run(30); assert.equal(d.eng.events[0].cueBar, bar, JSON.stringify(breaks)); }
   let n = 0; for (const seed of [1, 2, 3, 4]) for (const m of (await simulate({ persona: 'dizzy', style: 'mix', minutes: 90, seed })).mixes) {
     const b = by(m.to).an, c = b.cues; if (m.mode !== 'montage' || !['one', 'blend'].includes(m.kind) || !c.breaks.some(([s, e]) => e - s >= 16 && (e - b.phrase) % 8 === 0 && e + 40 <= c.outro && b.energy.slice(e, e + 8).every(v => v > 0.8))) continue;
@@ -158,11 +146,12 @@ test('the grid sits on the kick, even when a bassline on the next sixteenth is l
 for (const book of [null, BOOK]) test(`personas: three hours each in the home lane keep to the researched numbers${book ? ', loosely with the table' : ''}`, async () => {
   for (const [id, style] of Object.entries(HOME)) {
     const P = PERSONA[id], runs = []; for (const seed of [1, 2, 3]) runs.push(await simulate({ persona: id, style, minutes: 60, seed, book }));   // one hour is a dozen mixes: one cut more or less would decide it
-    const [mixes, tempo, picks] = ['mixes', 'tempo', 'picks'].map(k => runs.flatMap(r => r[k])), bl = med(mixes.filter(m => m.type === 'blend').map(m => m.L)), cut = mixes.filter(m => m.type === 'cut').length / mixes.length, play = med(mixes.map(m => m.share)), bpm = tempo.map(x => x[1]);
-    console.log(`# ${id.padEnd(11)} ${style.padEnd(6)} ${String(mixes.length).padStart(2)} mixes: blend ${bl} (${P.blend}), cuts ${cut.toFixed(2)} (${P.cut}), play ${play.toFixed(2)} (${P.play}), ${Math.min(...bpm).toFixed(1)}-${Math.max(...bpm).toFixed(1)} BPM (${P.bpm.join('-')}), swaps ${mixes.filter(m => m.type === 'swap').length}, ${new Set(picks.map(p => p.id)).size} records`);
+    const [mixes, tempo, picks] = ['mixes', 'tempo', 'picks'].map(k => runs.flatMap(r => r[k])), bl = med(mixes.filter(m => m.type === 'blend').map(m => m.L)), cut = mixes.filter(m => m.type === 'cut' && Math.abs(m.bpm / m.toBpm - 1) <= 0.0399).length / mixes.length, play = med(mixes.map(m => m.share)), bpm = tempo.map(x => x[1]);
+    console.log(`# ${id.padEnd(11)} ${style.padEnd(6)} ${String(mixes.length).padStart(2)} mixes: blend ${bl} (${P.blend}), cuts ${cut.toFixed(2)}, play ${play.toFixed(2)} (${P.play}), ${Math.min(...bpm).toFixed(1)}-${Math.max(...bpm).toFixed(1)} BPM (${P.bpm.join('-')}), ${new Set(picks.map(p => p.id)).size} records`);
     for (const { picks } of runs) for (let i = 1; i < picks.length; i++) if (style !== 'mix') assert.ok(Math.abs(picks[i].energy - picks[i - 1].energy) <= 1, `${id}: energy ${picks[i - 1].id} -> ${picks[i].id}`);
     if (P.modes) continue;                                           // Dizzy has two sets of numbers; see the next test
-    assert.ok(book ? bl >= P.blend / 2 && bl <= 2 * P.blend : Math.abs(bl / P.blend - 1) <= 0.25, `${id} blends ${bl}`); assert.ok(Math.abs(cut - P.cut) <= 0.1, `${id} cuts ${cut}`); assert.ok(play >= P.play - 0.1 && play <= P.play + (book ? 0.2 : 0.1), `${id} play ${play}`);
+    assert.ok(book ? bl >= P.blend / 2 && bl <= 2 * P.blend : bl === 16, `${id} blends ${bl}`); assert.equal(cut, 0, `${id} cuts between records it could blend`);   // (without the table a record is as good as a song of the listener's own: 16 bars)
+    assert.ok(play >= P.play - 0.1 && play <= P.play + (book ? 0.3 : 0.1), `${id} play ${play}`);
     assert.ok(bpm.every(b => b >= P.bpm[0] - 0.01 && b <= P.bpm[1] + 0.01), `${id} tempo`);
   }
 });
@@ -172,28 +161,26 @@ test('Dizzy: montage and immersion in "A mix"; in a chosen lane only after a key
   for (const [style, seed] of [['mix', 1], ['mix', 2], ['mix', 3], ['psy', 1], ['psy', 2], ['psy', 3]]) {
     const r = await simulate({ persona: 'dizzy', style, minutes: 60, seed, keys: style === 'psy' ? keys : [] }), tag = `${style} ${seed}`;
     const starts = r.events.filter(e => e.type === 'mode' && e.mode === 'montage').map(e => e.at / 60), far = r.mixes.filter(m => isFar(by(m.from), by(m.to)));
-    for (const e of r.events.filter(e => e.type === 'mode')) { const m = r.mixes.find(m => near(m.at, e.at)); if (m.type !== 'swap') assert.equal(((m.fromBar - m.phrase) % 8 + 8) % 8, 0, `${tag}: switch on a phrase line`); }
+    for (const e of r.events.filter(e => e.type === 'mode')) { const m = r.mixes.find(m => near(m.at, e.at)); assert.equal(((m.fromBar - m.phrase) % 8 + 8) % 8, 0, `${tag}: switch on a phrase line`); }
     if (style === 'mix') for (let i = 1; i < starts.length; i++) gaps.push(starts[i] - starts[i - 1]), assert.ok(gaps.at(-1) >= 4 && gaps.at(-1) <= 12, `${tag}: montages ${(starts[i] - starts[i - 1]).toFixed(1)} min apart`);
     else { inStyle += starts.length; for (const s of starts) assert.ok(keys.some(k => s >= k.min && s <= k.min + 4.5), `${tag}: montage at ${s.toFixed(1)}`); }
     for (const m of r.mixes) {
       const [lo, hi] = m.play > 0.5 ? [0.6, 0.75] : [0.12, 0.2], ph = 8 / (m.bars - m.groove - 16), a = by(m.from), b = by(m.to), due = m.fromBar - (m.share - m.play) * (m.bars - m.groove - 16);
       if (!m.keyed && !a.beatless && !a.an.cues.breaks.some(([s, e]) => due > s - 17 && due < e + 1))   // (a mix due in a break, or too close before it, waits for its end) assert.ok(m.share >= lo - ph && m.share <= hi + ph, `${tag}: ${m.from} played ${m.share.toFixed(2)}`);
-      if (!kin(a, b)) assert.ok(m.type === 'cut' || m.type === 'bridge', `${tag}: lane change by ${m.type}`);
+      if (!m.keyed) assert.notEqual(m.kind, 'one', `${tag}: he cuts to ${m.to}`);   // (an echo-out only where the tempos are over 4% apart)
       if (m.type === 'blend') assert.ok(Math.abs(m.bpm / m.toBpm - 1) <= 0.04, `${tag}: blend ${m.bpm} -> ${m.toBpm}`);
       if (m.type === 'cut') { const n = m.bar * 4; assert.ok(r.starts.some(s => near(s, m.at, 1e-6)) && Number.isInteger(n), `${tag}: cut on the downbeat`); }
     }
-    for (const m of r.eqLog) if (m.ride) assert.ok(m.what !== 'eq0' && Math.abs(m.to - m.from) <= 6 + 1e-9, `${tag}: ride ${m.what} ${m.to - m.from}`);
     if (style === 'mix') for (let i = 1; i < far.length; i++) assert.ok((far[i].at - far[i - 1].at) / 60 >= 20, `${tag}: far picks ${far[i - 1].at / 60} ${far[i].at / 60}`);
     if (style === 'psy') for (let i = 0; i < r.picks.length; i++) { assert.ok(inLane(by(r.picks[i].id), 'psy')); if (i) assert.ok(Math.abs(r.picks[i].energy - r.picks[i - 1].energy) <= 1); }
     const mt = r.mixes.filter(m => m.mode === 'montage'), im = r.mixes.filter(m => m.mode === 'immersion'), cut = l => (l.filter(m => m.type === 'cut').length / l.length).toFixed(2);
-    row.push(`# ${tag}: ${mt.length} montage mixes (cuts ${cut(mt)}), ${im.length} immersion (cuts ${cut(im)}), all cuts ${cut(r.mixes)}, ${starts.length} montages, ${r.eqLog.filter(m => m.ride).length} rides, ${far.length} far picks`);
+    row.push(`# ${tag}: ${mt.length} montage mixes (cuts ${cut(mt)}), ${im.length} immersion (cuts ${cut(im)}), all cuts ${cut(r.mixes)}, ${starts.length} montages, ${far.length} far picks`);
   }
   assert.ok(gaps.filter(g => g <= 10).length >= 0.8 * gaps.length, `montages apart: ${gaps}`); assert.ok(inStyle >= 1, 'no montage in a chosen lane in 3 hours'); console.log(row.join('\n'));
 });
-test('working mode: no montage, no cut on the one, EQ rides within 3 dB', async () => {
+test('working mode: no montage, no cut on the one', async () => {
   const r = await simulate({ persona: 'dizzy', style: 'techno', minutes: 60, keys: [{ min: 10, key: 'UP' }, { min: 20, key: 'DOWN' }], pick: a => { a.eng.calm = true; return defaultPick(a); } });
-  assert.ok(!r.events.some(e => e.type === 'mode') && !r.mixes.some(m => m.kind === 'one'), JSON.stringify(r.mixes.map(m => m.kind))); assert.ok(r.eqLog.some(m => m.ride)); for (const m of r.eqLog) if (m.ride) assert.ok(Math.abs(m.to - m.from) <= 3 + 1e-9);
-});
+  assert.ok(!r.events.some(e => e.type === 'mode') && !r.mixes.some(m => m.kind === 'one'), JSON.stringify(r.mixes.map(m => m.kind)));});
 
 // ---- the table of prepared mixes (public/dj-mixes.json) ----
 // An option in the bars of this record's own analysis (some records start a bar later at another sample rate), as the engine reads it.
@@ -206,8 +193,7 @@ test('the table: an unasked blend is one of its mixes, the players are told exac
     for (const m of mixes) {
       const a = by(m.from), b = by(m.to), tag = `${persona}${calm ? ', working' : ''}: ${m.from} > ${m.to}, ${m.type} at ${m.fromBar}`; if (a.beatless || b.beatless) continue;
       assert.ok(near(barAt(players, a, m.at - 1e-6), m.fromBar, 0.01) && near(barAt(players, b, m.at + 0.004), m.cueBar, 0.01), `${tag}: the players are at ${barAt(players, a, m.at)} and ${barAt(players, b, m.at)}, not ${m.cueBar}`);
-      if (m.type === 'swap') assert.ok(m.fromBar >= (mixes[mixes.indexOf(m) - 1]?.cueBar ?? 0) + 0.45 * a.an.bars, `${tag}: before 45% of it was heard`); else if (calm || !PERSONA[persona].modes) { const e = BOOK.track(m.from); assert.ok(!e || m.fromBar >= e.stay - barOff(a), `${tag}: stay is ${e?.stay}`); }   // (a montage doesn't wait for it)
-      if (calm) assert.ok(m.type !== 'swap', tag);
+      if (calm || !PERSONA[persona].modes) { const e = BOOK.track(m.from); assert.ok(!e || m.fromBar >= e.stay - barOff(a), `${tag}: stay is ${e?.stay}`); }   // (a montage doesn't wait for it)
       if (calm && m.score != null) { const p = mixes[mixes.indexOf(m) - 1], soon = (p?.cueBar ?? 0) + 0.45 * a.an.bars, e = BOOK.track(m.from), stay = e ? e.stay - barOff(a) : 0; assert.ok(m.fromBar >= soon || !listed(a, b).some(o => o[0] >= Math.max(soon, stay) && o[2] >= m.L && o[3] >= 55), `${tag}: left before 45% of it was heard`); }
       if (m.type === 'blend' && m.mode !== 'montage' && listed(a, b).length) { n++; if (m.score != null) { from++; assert.ok(listed(a, b).some(o => [m.fromBar, m.cueBar, m.L, m.score].every((v, i) => v === o[i])), `${tag} is not in the table`); } }
     }
@@ -220,15 +206,30 @@ test('the table counts only if its bars are the ones measured here; a whole bar 
   assert.equal(await out(shifted(e.first + 0.2, e.phrase)), rule, 'another grid'); assert.equal(await out(shifted(e.first, e.phrase + 1)), rule, 'other phrases');
   assert.equal(await out(shifted(e.first + bar, e.phrase + 7)), table + 1, 'its bar 0 is bar 1 here');
 });
-test('NEXT: the table\'s best mix of up to half the DJ\'s length within 16 bars of the key, less a point per 8 bars of waiting; without one a phrase line with no break and the bass on, one of the next two; in a break an echo onto the new groove', { skip: noTable }, async () => {
-  const n = { table: 0, line: 0, echo: 0 }; for (const [a, b] of [['Pettra - Middle East', 'Pettra - Jamil'], ['Cybered - Nobody', 'concrete'], ['Kay Grove - Night Walk', 'amber-lounge'], ['Pettra - Desert', 'Somnium - The Sequence']]) for (const at of [130, 150, 200]) {
+test('NEXT: a blend, always: the table\'s best of up to 16 bars within 8 bars of the key, or 16, less a point per 8 bars of waiting; without one a phrase line with no break and the bass on, or the bass swap on the edge of a break, or the next one there is', { skip: noTable }, async () => {
+  const n = { table: 0, line: 0 }; for (const [a, b] of [['Pettra - Middle East', 'Pettra - Jamil'], ['Cybered - Nobody', 'concrete'], ['Kay Grove - Night Walk', 'amber-lounge'], ['Pettra - Desert', 'Somnium - The Sequence']]) for (const at of [130, 150, 200]) {
     const d = await decks(by(a), by(b), { persona: 'kai', book: BOOK }); d.run(at); if (!d.eng.next) continue; const t = d.eng.where(at).bar; d.eng.request('blend'); const said = d.eng.where(at), due = Math.round(said.bar + said.mixIn); d.run(at + 80); const [e] = d.eng.events;
-    const bar = 240 / by(a).an.bpm, all = listed(by(a), by(b)).filter(o => (o[0] - t) * bar >= 14 && o[0] <= t + 16 && o[2] <= 8), pts = o => o[3] - (o[0] - t) / 8;
-    assert.ok(e?.keyed && e.fromBar - t <= 21 && e.fromBar === due, `${a}: at ${e.fromBar}, said ${due}, key at ${t}`); if (all.length) assert.ok(e.score != null && pts([e.fromBar, e.cueBar, e.L, e.score]) >= Math.max(...all.map(pts)) - 0.5, `${a} > ${b} from ${t}: ${[e.fromBar, e.cueBar, e.L, e.score]} of ${JSON.stringify(all)}`);
-    else { const c = by(a).an.cues.breaks; assert.ok(e.score != null || e.kind === 'echo' || !c.some(([s, o]) => e.fromBar >= s - 8 && e.fromBar < o), `${a}: a blend at ${e.fromBar}, by a break: ${JSON.stringify(c)}`); }
-    n[e.score != null ? 'table' : e.kind === 'echo' ? 'echo' : 'line']++;
+    const bar = 240 / by(a).an.bpm, all = listed(by(a), by(b)).filter(o => (o[0] - t) * bar >= 14 && o[0] <= t + 8 && o[2] <= 16), pts = o => o[3] - (o[0] - t) / 8;
+    assert.ok(e?.keyed && e.type === 'blend' && e.L === 16 && e.fromBar - t <= 26 && e.fromBar === due, `${a}: at ${e.fromBar}, said ${due}, key at ${t}`); if (all.length) assert.ok(e.score != null && pts([e.fromBar, e.cueBar, e.L, e.score]) >= Math.max(...all.map(pts)) - 0.5, `${a} > ${b} from ${t}: ${[e.fromBar, e.cueBar, e.L, e.score]} of ${JSON.stringify(all)}`);
+    n[e.score != null ? 'table' : 'line']++;
   }
-  assert.ok(n.table && n.echo, JSON.stringify(n));
+  assert.ok(n.table && n.line, JSON.stringify(n));
+});
+test('3:13 of the psytrance video: Harder at bar 85 of Sunrise Ritual is answered with a 16-bar blend at the next phrase, not a cut', { skip: noTable }, async () => {
+  const d = await decks(by('sunrise-ritual'), by('quartz-engine'), { persona: 'kai', book: BOOK }), bar = 240 / by('sunrise-ritual').an.bpm; d.run(85 * bar); d.eng.request('blend'); d.run(130 * bar); const [e] = d.eng.events;
+  assert.deepEqual([e.type, e.kind, e.L, e.keyed, e.fromBar], ['blend', 'blend', 16, true, 92]);
+});
+test('an echo-out, for a key and for no key, finds its hands on a phrase line and does not slide to the record\'s end', async () => {
+  for (const key of [true, false]) for (const [a, b] of [['concrete', 'golden-spiral'], ['golden-spiral', 'hyperspace'], ['undertow', 'mantra']]) {
+    const d = await decks(by(a), by(b), { persona: 'otto' }), an = by(a).an, tag = `${a} > ${b}`; if (key) { d.run(60); d.eng.request('blend'); } d.run(an.bars * 240 / an.bpm); const [e] = d.eng.events, bar = 240 / e.bpm;
+    assert.equal(e.kind, 'echo', tag); assert.ok((e.fromBar - an.phrase) % 8 === 0 && e.fromBar < an.bars - 12, `${tag}: at ${e.fromBar} of ${an.bars}`); if (key) assert.ok(e.at - 60 < 26 * bar, `${tag}: ${e.at - 60} s after the key`);
+    assert.ok(d.moves.some(m => m.deck === 0 && m.what === 'filter' && m.to === 0.45 && m.hand != null && m.at < e.at - bar), `${tag}: the high-pass`);
+  }
+});
+test('two knobs that trade a band add up to a steady level, all the way', () => {
+  const params = [], P = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 48000 : P), set: () => true, apply: () => P }), ctx = new Proxy({}, { get: (_, k) => (k === 'createGain' ? () => { const p = { pts: [], setValueAtTime(v, t) { p.pts.push([t, v]); }, linearRampToValueAtTime(v, t) { p.pts.push([t, v]); } }; params.push(p); return { gain: p, connect: n => n }; } : k === 'sampleRate' ? 48000 : k === 'currentTime' ? 0 : () => P) });
+  const turn = (from, to) => { params.length = 0; const ch = createChannel(ctx, P); ch.eq(1, to, 10, 7, from); return params.find(p => p.pts.length).pts; }, at = (l, t) => { const i = Math.max(1, l.findIndex(p => p[0] >= t - 1e-9)), [t0, a] = l[i - 1], [t1, b] = l[i]; return a + (b - a) * (t - t0) / (t1 - t0); };
+  for (const low of [-8, -10, -26]) { const up = turn(low, 0), down = turn(0, low), sum = t => 10 * Math.log10(at(up, t) ** 2 + at(down, t) ** 2); for (let t = 10; t <= 17; t += 0.05) assert.ok(Math.abs(sum(t) - sum(10)) < 0.5, `${low} dB, ${((t - 10) / 7).toFixed(2)} of the way: ${sum(t) - sum(10)}`); }
 });
 test('"keep it up": the exit moves past the next break, 32 bars at least, a planned mix is taken back, and a record that can give no more keeps its exit', async () => {
   const flat = new Float32Array(320).fill(1), A = { ...by('concrete'), id: 'long', an: { ...by('concrete').an, bars: 320, phrase: 0, groove: 0, dur: 999, energy: flat, low: flat, bass: flat, loud: undefined, mid: undefined, cues: { intro: 0, groove: 0, breaks: [[60, 76], [184, 200]], breakStart: 60, breakLen: 16, drop: 76, fills: [], outro: 320 } } }, d = await decks(A, by('mantra'), { persona: 'otto', book: BOOK }), due = t => { const w = d.eng.where(t); return Math.round(w.bar + w.mixIn); }, brk = b => A.an.cues.breaks.find(([, e]) => e > b)?.[1] ?? 0; let t = 60;
@@ -237,14 +238,14 @@ test('"keep it up": the exit moves past the next break, 32 bars at least, a plan
   for (let i = 0; i < 12; i++) { d.eng.request('stay'); assert.ok(due(t) >= outs.at(-1), `${outs} then ${due(t)}`); outs.push(due(t)); }
   assert.equal(outs.at(-1), outs.at(-2)); d.run(640); assert.equal(d.eng.events[0].fromBar, outs.at(-1)); assert.ok(outs.at(-1) > A.an.bars - 60, `${outs} of ${A.an.bars}`);
 });
-test('every mix lands as loud as the record before it (K-weighted, bar against bar): the trim takes out a step of 0.5 to 4 dB, within -2 and +1.5, and drifts back in steps of half a dB', async () => {
-  const dB = v => 20 * Math.log10(v), loud = (t, b, n) => { const e = t.an.lk.slice(b, b + n); return dB(t.trim) + 10 * Math.log10(e.reduce((s, v) => s + v * v, 0) / e.length); }, n = { cut: 0, blend: 0, swap: 0 }, left = [];
-  for (const [persona, style] of [['nova', 'techno'], ['kai', 'psy'], ['sol', 'house']]) for (const seed of [2, 3, 4]) { const { mixes, moves } = await simulate({ persona, style, minutes: 120, seed }); mixes.forEach((m, i) => {
-    const a = by(m.from), b = by(m.to), bar = 240 / m.bpm, end = m.at + m.L * bar, tb = Math.round(m.fromBar), [out, inn, k] = m.type === 'cut' ? [tb, m.cueBar, 2] : m.type === 'swap' ? [a.an.cues.breaks.find(([s, e]) => tb >= s && tb < e)?.[0] ?? tb, m.cueBar + m.L - TAIL, 8] : [tb, m.cueBar + m.L, 8]; if (!(m.type in n)) return;
-    const step = loud(b, inn, k) - loud(a, out - k, k), back = moves.filter(x => x.what === 'trim' && x.phase === 'tidy' && x.at > m.at && x.at < end + 30 * bar); if (Math.abs(step) < 0.9 || Math.abs(step) > 3.6 || (mixes[i - 1]?.at ?? -1e9) > m.at - 45 * bar || (mixes[i + 1]?.at ?? 7200) < end + 35 * bar) return;
+test('every mix lands as loud as the record before it (K-weighted, bar against bar): the trim takes out a step over 0.5 dB, within -2 and +1.5, and drifts back in steps of half a dB', async () => {
+  const dB = v => 20 * Math.log10(v), loud = (t, b, n) => { const e = t.an.lk.slice(b, b + n); return dB(t.trim) + 10 * Math.log10(e.reduce((s, v) => s + v * v, 0) / e.length); }, n = { cut: 0, blend: 0 }, left = [];
+  for (const [persona, style] of [['nova', 'techno'], ['kai', 'psy'], ['sol', 'house'], ['dizzy', 'mix']]) for (const seed of [2, 3, 4]) { const { mixes, moves } = await simulate({ persona, style, minutes: 120, seed }); mixes.forEach((m, i) => {
+    const a = by(m.from), b = by(m.to), bar = 240 / m.bpm, end = m.at + m.L * bar, tb = Math.round(m.fromBar), [out, inn, k] = m.type === 'cut' ? [tb, m.cueBar, 2] : [a.an.cues.breaks.find(([s, e]) => tb > s && tb <= e)?.[0] ?? tb, m.cueBar + m.L, 8]; if (!(m.type in n)) return;
+    const step = loud(b, inn, k) - loud(a, out - k, k), back = moves.filter(x => x.what === 'trim' && x.phase === 'tidy' && x.at > m.at && x.at < end + 30 * bar); if (Math.abs(step) < 0.9 || (mixes[i - 1]?.at ?? -1e9) > m.at - 45 * bar || (mixes[i + 1]?.at ?? 7200) < end + 35 * bar) return;
     n[m.type]++; const got = back[0].from - dB(b.trim); assert.ok(near(got, -Math.max(-1.5, Math.min(2, step)), 0.3) && near(back.at(-1).to, dB(b.trim), 1e-6), `${m.type} ${m.from} > ${m.to}: ${step.toFixed(1)} dB, trim off by ${got.toFixed(2)}`); left.push(Math.abs(step + got));
     if (back.length > 1 && m.type === 'blend') { for (const x of back) assert.ok(Math.abs(x.to - x.from) <= 0.5 + 1e-9); assert.ok((back.at(-1).at - back[0].at) / bar > (back.length - 1) * 2, `${back.length} steps in ${((back.at(-1).at - back[0].at) / bar).toFixed(1)} bars`); }
-  }); } console.log(`# level steps taken out: ${JSON.stringify(n)}`); assert.ok(n.cut >= 3 && n.blend >= 3 && n.swap >= 1, JSON.stringify(n));
+  }); } console.log(`# level steps taken out: ${JSON.stringify(n)}`); assert.ok(n.blend >= 3, JSON.stringify(n));
 });
 
 // ---- never silent, fast answers, a real ending ----
@@ -293,20 +294,42 @@ test('stop() while the first record loads: nothing plays, then or later; and a s
   eng.run(20); assert.deepEqual([clock.starts.length, eng.lead, rec.buffer], [0, null, null]); eng.stop();
 });
 test('seconds from a key to the new bass and to the old record gone', async () => {
-  const lim = { RIGHT: [30, 45], DOWN: [10, 15], SKIP: [4, 4] };         // medians; before: 32 and 48, 23 and 35, 3 and 3
+  const lim = { RIGHT: [30, 45], DOWN: [13, 20], SKIP: [4, 4] };         // medians
   for (const [key, [bass, gone]] of Object.entries(lim)) {
     const rows = [];
     for (const [persona, style] of [['otto', 'techno'], ['nova', 'techno'], ['elio', 'trance'], ['kai', 'psy'], ['sol', 'house']]) {
       const at = [], keys = Array.from({ length: 11 }, (_, i) => ({ min: 3.3 + 5.17 * i, key })), { mixes, moves } = await simulate({ persona, style, minutes: 60, seed: 3, keys, pick: a => { if (a.key) at.push(a.minute * 60); return a.key && a.eng.next || defaultPick(a); } });   // the record on the deck is the answer
       for (const t of at) {
         const i = mixes.findIndex(m => m.at > t), e = mixes[i], p = mixes[i - 1]; if (!e || (p && t < p.at + (p.L || 1) * 240 / p.bpm + 8)) continue;   // (a key during a mix, or right after one, is another matter)
-        const b = moves.find(m => m.what === 'play' && m.to && near(m.at, e.at - 0.05, 0.01)).deck, low = moves.find(m => m.what === 'eq0' && m.deck === b && m.to === 0 && m.phase === 'mix' && m.at > e.at - 0.5 && m.at < e.at + 80), out = moves.find(m => m.what === 'fader' && m.deck !== b && m.to === 0 && m.at > e.at - 0.1);
+        const b = moves.find(m => m.what === 'play' && m.to && near(m.at, e.at - 0.05, 0.01)).deck, low = moves.find(m => m.what === 'eq0' && m.deck === b && m.to >= 0 && m.phase === 'mix' && m.at > e.at - 0.5 && m.at < e.at + 80), out = moves.find(m => m.what === 'fader' && m.deck !== b && m.to === 0 && m.at > e.at - 0.1);
         rows.push([(e.type === 'cut' ? e.at : low.at + low.dur) - t, out.at + out.dur - t]);
       }
     }
     const m = [0, 1].map(k => med(rows.map(r => r[k]))); console.log(`# ${key}: ${rows.length} keys, new bass after ${m[0].toFixed(1)} s, old record gone after ${m[1].toFixed(1)} s (medians)`);
     assert.ok(rows.length > 25 && m[0] <= bass && m[1] <= gone, `${key}: ${m}`);
   }
+});
+test('↓ is answered at any tempo, 118 to 178 BPM: under 2 s a bar the hand still gets from the old mids to the new low', async () => {
+  const all = C.filter(t => !t.beatless && t.an.bars > 150).sort((a, b) => a.an.bpm - b.an.bpm); let n = 0;
+  for (let i = 0; i + 1 < all.length; i += 5) {
+    const [a, b] = [all[i], all[i + 1]]; if (Math.abs(b.an.bpm / a.an.bpm - 1) > 0.03) continue; const { ctx, clock, P } = fakeContext(), eng = await createDecks(ctx, { rnd: lcg(i), book: BOOK, load: async () => P });
+    const run = to => { for (; clock.t < to; clock.t += 0.25) eng.run(clock.t + 1.2); }; await eng.start({ ...a }); await eng.cue({ ...b }); run(41 + i % 7); if (eng.mixing || eng.plan()) continue;
+    const t = clock.t; eng.request('quick'); run(t + 16); n++; assert.ok(eng.events.length && eng.events[0].at - t < 14, `${a.id} (${a.an.bpm}) > ${b.id}: ${eng.events[0]?.at - t} s`);
+  } assert.ok(n > 15, n);
+});
+test('the desk is the listener\'s, and nothing a called-off mix or low kill began stays on it', async () => {
+  const on = async (a, b, persona, seed = 5) => { const { ctx, clock, P } = fakeContext(), eng = await createDecks(ctx, { persona, rnd: lcg(seed), book: BOOK, load: async () => P }), run = to => { for (; clock.t < to; clock.t += 0.25) eng.run(clock.t + 1.2); }; await eng.start({ ...by(a) }); await eng.cue({ ...by(b) }); return { eng, clock, run }; };
+  { const { eng, clock, run } = await on('concrete', 'warehouse-lights', 'nova'); run(30); eng.filter(0.4); run(36); assert.ok(near(eng.decks(clock.t)[0].filter, 0.4, 0.01), 'the slider holds a high-pass'); }
+  let echo = 0; for (let d = 1; d <= 6; d += 0.5) { const { eng, clock, run } = await on('concrete', 'golden-spiral', 'otto', 3); run(60); eng.request('blend'); while (eng.plan()?.kind !== 'echo' && clock.t < 120) run(clock.t + 0.25);
+    run(clock.t + eng.plan().bars * 240 / eng.beat(clock.t).bpm - d); if (eng.mixing) continue; const p = eng.cue({ ...by('undertow') }); eng.request('blend'); await p; let thin = 0;
+    for (let i = 0; i < 80 && !eng.events.length; i++) { run(clock.t + 0.25); if (eng.decks(clock.t)[0].filter > 0.3) thin += 0.25; } echo++; assert.ok(thin <= 3.5, `key ${d} s before the echo: thin for ${thin} s`); } assert.ok(echo > 5, echo);
+  let kills = 0; for (let seed = 1; seed < 40 && kills < 8; seed++) { const { eng, clock, run } = await on('concrete', 'warehouse-lights', 'bodo', seed); let k; while (clock.t < 150 && !k && !eng.mixing) { run(clock.t + 0.25); k = eng.moves(clock.t).find(m => m.phase === 'fx' && m.what === 'eq0' && m.to < -20 && m.at > 0 && m.at <= 1); }
+    if (!k || eng.mixing) continue; kills++; eng.request('blend'); let low = 0; for (let i = 0; i < 80 && !eng.events.length; i++) { run(clock.t + 0.25); if (eng.decks(clock.t)[0].eq[0] < -20) low += 0.25; } assert.ok(low <= 9, `seed ${seed}: no bass for ${low} s`); } assert.ok(kills >= 5, kills);
+});
+test('hollow parts: a blend lands where the new record has all the bands of its groove', async () => {
+  const land = async (a, b, kind) => { const { ctx, clock, P } = fakeContext(), eng = await createDecks(ctx, { rnd: lcg(4), load: async () => P }), run = to => { for (; clock.t < to; clock.t += 0.25) eng.run(clock.t + 1.2); }; await eng.start({ ...by(a) }); await eng.cue({ ...by(b) }); run(60); eng.request(kind); run(110); return eng.events[0]; };
+  const m = await land('tidewater', 'Luftschmiede - Radius (Syntech Vedeneev Remix)', 'blend'), { an } = by('Luftschmiede - Radius (Syntech Vedeneev Remix)'), own = [...Array(an.bars).keys()].map(b => an.bands[4 * b + 2]).sort((x, y) => x - y)[Math.floor(0.7 * an.bars)], at = an.bands.filter((_, i) => i % 4 === 2).slice(m.cueBar + m.L, m.cueBar + m.L + 8);
+  assert.ok(76.5 * (own - med(at)) < 8, `the mids are ${(76.5 * (own - med(at))).toFixed(1)} dB down on bar ${m.cueBar + m.L}`);
 });
 test('the closing record: the next one in is the last, plays 64 to 96 bars or to its outro, and ends on a phrase line on the echo; then onEnd, once', async () => {
   const seen = { brk: 0, outro: 0, loud: 0 };

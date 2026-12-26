@@ -108,10 +108,10 @@ export async function renderPair(page, A, B, kind, { at = 12, persona, max = kin
   return r;
 }
 
-export function wav(pcmB64, file, sr = 24000) {
+export function wav(pcmB64, file, sr = 24000, ch = 1) {
   const pcm = Buffer.from(pcmB64, 'base64'), h = Buffer.alloc(44);
-  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(sr, 24); h.writeUInt32LE(sr * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(ch, 22);
+  h.writeUInt32LE(sr, 24); h.writeUInt32LE(sr * 2 * ch, 28); h.writeUInt16LE(2 * ch, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
   fs.writeFileSync(file, Buffer.concat([h, pcm]));
 }
 // A deck's kick front against the master beat (ms, + = late) over the beats in [from, to), its clarity (q >= 3: a clear kick), and

@@ -159,8 +159,8 @@ function press(key, sign = '') {
 function answer(key, going, say) {
   const nx = eng.next, t = nx && !eng.mixing ? called(nx) : null, secs = untilMix(), soon = nx?.buffer && secs >= 5 ? `in about ${Math.round(secs / 5) * 5} seconds` : 'coming up';
   if (key === 'UP') return say('Staying in this sound.');
-  if (key === 'HARDER') return say(going ? 'Harder after this one.' : t && levelOf(nx, book) <= levelOf(eng.lead, book) ? 'This is as hard as it gets. Staying up here.' : 'Going harder with the next record.');
-  if (key === 'CALMER') return say(going ? 'Calmer after this one.' : 'Calming down with the next record.');
+  if (key === 'HARDER') return say(going ? 'Harder after this one.' : t && levelOf(nx, book) <= levelOf(eng.lead, book) ? 'This is as hard as it gets. Staying up here.' : `Going harder with the next record, ${soon}.`);
+  if (key === 'CALMER') return say(going ? 'Calmer after this one.' : `Calming down with the next record, ${soon}.`);
   if (going && key !== 'SKIP') return say('This one is already on its way out.');
   if (key === 'NEXT') return say(t ? `Next record: ${t}, ${soon}.` : 'Next record coming up.');
   if (key === 'DOWN') return say('Getting out of this one.');

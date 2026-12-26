@@ -5,7 +5,7 @@ import { study } from './dj-engine.js';
 // ---------- what can be chosen: [value, words, what it means] ----------
 export const STYLES = [['psy', 'Psytrance', 'Full-on psytrance'], ['techno', 'Techno', 'Techno'], ['house', 'House', 'Tech house'], ['melodic', 'Melodic', 'Melodic techno'], ['trance', 'Trance', 'Trance'], ['mix', 'Everything', null]];   // (what: the genre a song of theirs gets)
 export const PLAY = {                                                     // the numbers lie inside what the DJs in PERSONA (dj-engine.js) use, so the engine's tests cover them
-  mixes: ['Mixes', [['long', 'Long and smooth', { blend: 32, cut: 0.02, play: 0.85, ride: 3 }], ['even', 'In between', { blend: 24, cut: 0.1, play: 0.7 }], ['quick', 'Short and punchy', { blend: 16, cut: 0.25, play: 0.5 }]]],
+  mixes: ['Mixes', [['long', 'Long and smooth', { blend: 32, play: 0.85 }], ['even', 'In between', { blend: 24, play: 0.7 }], ['quick', 'Short and punchy', { blend: 24, play: 0.5 }]]],
   build: ['Energy', [['slow', 'Slow build', { arc: [[0, 1], [12, 2.4], [25, 4.2], [36, 3], [52, 4.6], [60, 2.4]] }], ['waves', 'Waves', { arc: [[0, 1.5], [10, 3], [22, 4.5], [30, 3.2], [45, 5], [54, 4], [60, 3]] }], ['fast', 'Early peak', { arc: [[0, 2], [6, 3.5], [18, 4.8], [25, 3.6], [38, 5], [46, 3.5]] }]]],
   range: ['Choice of records', [['steady', 'One sound', { stick: 0.95, risk: 0.15, key: 0.75 }], ['some', 'Some surprises', { stick: 0.7, risk: 0.3, key: 0.5 }], ['wild', 'Goes anywhere', { stick: 0.4, risk: 0.55, key: 0.3 }]]],
   tricks: ['Echoes and loops', [['few', 'Hardly any', { fx: [0.03, 0.3, 0, 0] }], ['some', 'Some', { fx: [0.1, 0.8, 0.3, 0.15] }], ['many', 'Lots', { fx: [0.25, 1.5, 0.5, 0.1] }]]],

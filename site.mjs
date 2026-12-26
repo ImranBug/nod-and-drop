@@ -27,7 +27,7 @@ async function build() {
   }));
   fs.writeFileSync(path.join(OUT, 'crate.json'), JSON.stringify(go.map(({ side, ...t }) => ({ ...t, url: `/crate/${names.get(t.id)}` }))));   // size and date stay the original's: dress() in dj-mixes.js knows a record by them
   const only = o => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k))), m = read('public/dj-mixes.json'), pairs = o => Object.fromEntries(Object.entries(only(o)).map(([k, v]) => [k, only(v)]));
-  fs.writeFileSync(path.join(OUT, 'dj-mixes.json'), JSON.stringify({ ...m, mixes: pairs(m.mixes), drops: pairs(m.drops) })); const facts = read('public/dj-records.json'); fs.writeFileSync(path.join(OUT, 'dj-records.json'), JSON.stringify({ ...facts, records: only(facts.records) }));
+  fs.writeFileSync(path.join(OUT, 'dj-mixes.json'), JSON.stringify({ ...m, mixes: pairs(m.mixes) })); const facts = read('public/dj-records.json'); fs.writeFileSync(path.join(OUT, 'dj-records.json'), JSON.stringify({ ...facts, records: only(facts.records) }));
 
   const mp = path.join(ROOT, 'node_modules/@mediapipe/tasks-vision'); for (const f of ['LICENSE', 'vision_bundle.mjs', 'wasm/vision_wasm_module_internal.js', 'wasm/vision_wasm_module_internal.wasm']) { fs.mkdirSync(path.dirname(path.join(OUT, 'mediapipe', f)), { recursive: true }); fs.copyFileSync(path.join(mp, f), path.join(OUT, 'mediapipe', f)); }
 

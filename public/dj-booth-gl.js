@@ -13,8 +13,8 @@ import { governor } from '/dj-visuals.js';
 // 5 buzz cut, 6 short curls. len: how far long hair falls below the chin. glasses: 1 thin, 2 thick black frames. tache, grey (in the
 // beard), freckles: 0-1. jaw, nose: width against the usual 1; eyes: 0 round to 1 narrow. top: 0 tee, 1 bold print, 2 high collar,
 // 3 sleeveless, 4 open shirt with a small pattern; chain: a silver necklace. body: shoulder half-width, waist, neck, limb scale. head: half-width,
-// half-height, depth. H: height in cm (upper arm .186 H, forearm .146 H, hand .108 H). smile: how much they smile while playing.
-const M = { H: 175, body: [18.6, 16.5, 4.2, 1], head: [8.7, 11.1, 9.4], lips: '#8a4b3f', iris: '#3a2618' }, W = { H: 165, body: [16.2, 13.6, 3.5, .9], head: [8.2, 10.6, 9.1], iris: '#3a2618' };
+// half-height, depth. H: height in cm (upper arm .186 H, forearm .146 H, hand .108 H, or `hand` H: the women's are smaller). smile: how much they smile while playing.
+const M = { H: 175, body: [18.6, 16.5, 4.2, 1], head: [8.7, 11.1, 9.4], lips: '#8a4b3f', iris: '#3a2618' }, W = { H: 165, hand: .095, body: [16.2, 13.6, 3.5, .9], head: [8.2, 10.6, 9.1], iris: '#3a2618' };
 // What runs on the LED wall behind each DJ: the scene (a branch in BACK below), the hue of the haze, lamps and rim light, 3 colours.
 export const STAGE = {
   otto:     { scene: 1, hue: 20,  pal: ['#ff7a1a', '#ffc93c', '#e0245e'] },   // a spinning record in a sunburst
@@ -204,7 +204,7 @@ layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 int gM;   // material of the nearest part: low 3 bits the material, then the arm (1 left, 2 right)
 float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 float smax(float a, float b, float k){ return -smin(-a, -b, k); }
-#define CUT (FEAT.w == 3. ? .02 : .46)   /* where the sleeve ends */
+#define CUT .46   /* where the sleeve ends */
 #define SUN(d, e, k, m) { float e_ = (e); if (e_ < d) gM = (m); d = smin(d, e_, k); }
 #define UNI(d, e, m) { float e_ = (e); if (e_ < d) { gM = (m); d = e_; } }
 float sdCap(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)) - r; }
@@ -244,7 +244,8 @@ void arm(vec3 p, vec3 s, vec3 e, vec3 w, mat3 hm, vec4 cu, vec2 th, int sid, ino
   // the forearm as two cones side by side (radius and ulna): 7.6 cm wide at the elbow, a 5.8 x 4 cm ellipse at the wrist
   float a = smin(sdRC(p, s, e, 4.2 * ar, 3.4 * ar), smin(sdRC(p, e + y * .4, w + y * .9, 3.4 * ar, 2. * ar), sdRC(p, e - y * .4, w - y * .9, 3.4 * ar, 2. * ar), 1.), 2.);
   if (length(p - hc) - 9. * HS < a + 2.) a = smin(a, hand((p - w) * hm / HS, cu, th) * HS, 1.2);
-  SUN(d, smax(sdRC(p, s - ax * 1.5, se, 5. * ar, 4.6 * ar), dot(p - se, ax), .4), 3., sid + 1)   // the sleeve, blended into the shirt
+  if (FEAT.w == 3.) SUN(d, sdRC(p, s, mix(s, e, .55), 4.9 * ar, 3.76 * ar), 3., sid)             // a bare shoulder: the muscle runs out into the arm, no edge
+  else SUN(d, smax(sdRC(p, s - ax * 1.5, se, 5. * ar, 4.6 * ar), dot(p - se, ax), .4), 3., sid + 1)   // the sleeve, blended into the shirt
   SUN(d, a, .45, sid)                                                                                // the arm out of it: a crisp hem
 }
 float lock(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 s = vec3(1., 1., 2.6); return sdRC(a + (p - a) * s, a, a + (b - a) * s, r1, r2) / 2.6; }   // a flat lock of hair

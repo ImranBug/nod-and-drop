@@ -555,7 +555,7 @@ export function drawBooth(canvas, st) {
   const famA = mix ? fromFam || fam : fam, famB = HUE[st.familyTo] != null ? st.familyTo : famA, mk = mix ? clamp(+mix.k || 0) : 0;
   if (DJS[st.dj]) who = st.dj;
   const show = STAGE[who], hue = show ? show.hue : Math.round(lerpHue(HUE[famA], HUE[famB], mk));
-  const D = DJS[who], LK = D.look, C = char2D(LK), Hcm = LK.H || 175; SKIN = C.skin; UPPER = .186 * Hcm; FORE = .146 * Hcm; HAND = .108 * Hcm;
+  const D = DJS[who], LK = D.look, C = char2D(LK), Hcm = LK.H || 175; SKIN = C.skin; UPPER = .186 * Hcm; FORE = .146 * Hcm; HAND = (LK.hand || .108) * Hcm;
   T += dt;
   const sec = S.section, ph = S.beat.phase, pos = S.beat.pos, amp = calm ? .3 : 1;
   if (st.drop || (prevSec === 'build' && sec !== 'build' && sec !== 'break')) dropPos = pos;

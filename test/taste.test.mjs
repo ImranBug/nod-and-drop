@@ -333,7 +333,7 @@ test('crowd, 200 trials per style, half of them in working mode: every key gets 
       const ok = { SKIP: () => !same(b) || b.energy !== a.energy, RIGHT: () => same(b), UP: () => [b, b2].every(t => same(t) && t.energy === a.energy), DOWN: () => !same(b) }[key]();
       n[key][0] += ok; n[key][1]++; if (ok) continue; assert.notEqual(key, 'SKIP', tag);
       if (key === 'RIGHT') { left(same).length ? used++ : alone++; assert.equal(un(smooth).length, 0, tag); }
-      if (key === 'UP') { const t = un(t => t.energy === a.energy && (!t.own || Math.abs(t.bpm / m.bpm - 1) <= 0.07));   // (a real record further off in tempo gives way to a real one of a neighbouring sub)
+      if (key === 'UP') { const t = un(t => t.energy === a.energy && smooth(t));   // (one further off in tempo gives way to one of a neighbouring sub: the DJ would have to cut to it)
         assert.ok(t.length < (same(b) && b.energy === a.energy ? 2 : 1), `${tag}: ${t.map(x => x.id)} unheard`); }
       if (key === 'DOWN') assert.equal(left(t => (t.own || !b.own) && !same(t) && fits(t) && smooth(t) && !heard(r, t, m.at)).length, 0, `${tag}: the same kind again`);
     }
@@ -450,11 +450,11 @@ for (const style of LANES) test(`a journey in ${style}: opens calm, a first peak
 });
 test('two hours: at most a quarter is heard twice; and tomorrow opens with other records', async () => {
   for (const style of LANES) {
-    let again = 0, same = 0; for (const seed of seeds(5)) {
+    let again = 0, same = 0; for (const seed of seeds(20)) {   // (5 sets are too few: the share of repeats moved by 4 points between two versions that are the same over 20)
       const { log } = await journey({ style, seed, minutes: 120 }), ids = log.map(x => x.t.id), before = Object.fromEntries(log.filter(x => x.min < 60).map(x => [x.t.id, x.at - 864e5])), next = await journey({ style, seed: seed + 50, minutes: 25, before });
       again += 1 - new Set(ids).size / ids.length; same += next.log.slice(0, 4).filter(x => before[x.t.id]).length / 4;
     }
-    assert.ok(again / 5 <= 0.25, `${style}: ${again / 5} heard twice`); assert.ok(same / 5 <= 0.7, `${style}: ${same / 5} of the first records as yesterday`);
+    assert.ok(again / 20 <= 0.25, `${style}: ${again / 20} heard twice`); assert.ok(same / 20 <= 0.7, `${style}: ${same / 20} of the first records as yesterday`);
   }
 });
 test('working: nothing over level 7.5 while something softer fits, in every style', async () => {

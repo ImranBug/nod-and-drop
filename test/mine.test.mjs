@@ -17,7 +17,7 @@ test('every choice gives a whole persona and a whole figure', () => {
 test('sets by the two most unlike DJs of one\'s own go on without a stop', async () => {
   for (const [i, o] of [{ mixes: 'long', build: 'slow', range: 'steady', tricks: 'few' }, { mixes: 'quick', build: 'fast', range: 'wild', tricks: 'many' }].entries()) {
     PERSONA['my-t'] = personaOf(shapeDJ({ id: 'my-t', ...o })); const { mixes } = await simulate({ persona: 'my-t', style: 'techno', minutes: 60, seed: 5 }); delete PERSONA['my-t'];
-    assert.ok(mixes.length >= (i ? 9 : 6), `${mixes.length} mixes`); const cuts = mixes.filter(m => m.type !== 'blend').length / mixes.length; assert.ok(i ? cuts > 0.05 : cuts < 0.2, `${cuts}`);
+    assert.ok(mixes.length >= (i ? 9 : 6), `${mixes.length} mixes`); const n = k => mixes.filter(m => m.type === k).length / mixes.length; assert.ok(n('cut') <= 0.1, `${n('cut')} cuts`);   // nobody cuts by choice
   }
 });
 test('songs: the DJ\'s own come first, each once, then the crate; alone only when there are enough', () => {

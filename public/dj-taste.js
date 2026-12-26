@@ -221,7 +221,7 @@ export function freshFirst(pool, lead, recent = []) {
 // phrase, so a record within 3.5% of the tempo now, which the engine can blend (up to 4%, and the DJ may still ride a little until then), goes first down the whole list; further away it has to cut.
 // (want.ride, see wish(): it comes in its own time, `left` bars from now, and the DJ rides 1 BPM per 16 bars of it, by up to 4%.)
 export function wantPool(pool, want = {}, lead, recent, contrast, { bpm, cap, left = 0 } = {}) {      // contrast (Dizzy in "A mix"): any energy step
-  const { lock, next: k } = want, reach = 0.035 + (want.ride ? mid((left - 23) / 16 / bpm, 0, 0.04) : 0), sk = k?.skipped, same = s => t => subOf(t) === s, near = s => t => nb(s).includes(subOf(t));
+  const { lock, next: k } = want, ride = mid((left - 23) / 16 / bpm, 0, 0.04) || 0, reach = 0.035 + (want.ride ? ride : 0), sk = k?.skipped, same = s => t => subOf(t) === s, near = s => t => nb(s).includes(subOf(t));
   // Real records (own) come before generated ones, when one fits: not heard yet, close in tempo and energy, and not more of what was just turned down.
   const no = sk || (k?.axis && { sub: k.sub, energy: k.axis.energy }), real = pool.filter(t => t.own && t !== lead && t.id !== k?.not && !recent?.includes(t.id) && (!bpm || Math.abs(t.bpm / bpm - 1) <= (cap || (k ? reach : 0.08)))   // ↑ alone: there is time to ride the tempo
     && (contrast || lead?.energy == null || t.energy == null || Math.abs(t.energy - lead.energy) <= 1) && !(no && subOf(t) === no.sub && t.energy === no.energy && (sk || (bin(t) === bin(k.axis) && !!t.vocal === !!k.axis.vocal))));
@@ -232,7 +232,7 @@ export function wantPool(pool, want = {}, lead, recent, contrast, { bpm, cap, le
   if (k && !sk && !k.axis && bpm && !contrast) c = first(c.filter(t => blends(t) && !recent.slice(-4).includes(t.id)), c);      // →: a record from 5+ plays ago that blends comes before a new one at a far tempo
   c = freshFirst(c, contrast ? null : lead, recent);
   const nearest = ok => (...l) => first(...(bpm ? l.map(c => c.filter(ok)) : []), ...l), pick = nearest(blends);
-  if (lock) { const e = t => t.energy === lock.energy, s = lock.sub; c = nearest(k ? blends : within(0.07))(c.filter(t => same(s)(t) && e(t)), c.filter(same(s)), c.filter(t => near(s)(t) && e(t)), c.filter(e), c); }   // ↑ alone: there is time to ride the tempo, but not any distance
+  if (lock) { const e = t => t.energy === lock.energy, s = lock.sub; c = nearest(k ? blends : within(0.035 + ride))(c.filter(t => same(s)(t) && e(t)), c.filter(same(s)), c.filter(t => near(s)(t) && e(t)), c.filter(e), c); }   // ↑ alone: there is time to ride the tempo, but not any distance
   if (!k || sk) return pick(c);
   if (k.neighbour) return pick(c.filter(near(k.sub)), c.filter(same(k.sub)), c);
   if (k.axis) {                                                                    // DOWN: next door, then any other sub; only then the same one with exactly one of energy (one step), tempo bin, vocal changed
@@ -310,16 +310,16 @@ export function plan(s, crate, rnd = Math.random) {
   // many bars a record is heard, from its mix in to the next one; about 24 of them are gone when its own mix has landed.
   const follow = (a, bpm) => all.flatMap(b => {
     const asked = (now4 || closing) && a === L; if (b === a || (a.t.energy != null && b.t.energy != null && Math.abs(a.t.energy - b.t.energy) > (asked ? 2 : 1))) return [];
-    const far = asked ? 0 : Math.max(0, (a === L ? leave(b) : a.plays - 24) - (P.bd ? 31 : 23)) / 16, there = bpm + mid(mid(own(b.t.bpm), a.t.bpm * 0.96, a.t.bpm * 1.04) - bpm, -far, far); if (!(a.t.beatless || b.t.beatless) && Math.abs(b.t.bpm / there - 1) > (asked ? 0.08 : 0.03)) return [];
+    const far = asked ? 0 : Math.max(0, (a === L ? leave(b) : a.plays - 24) - 23) / 16, there = bpm + mid(mid(own(b.t.bpm), a.t.bpm * 0.96, a.t.bpm * 1.04) - bpm, -far, far); if (!(a.t.beatless || b.t.beatless) && Math.abs(b.t.bpm / there - 1) > (asked ? 0.08 : 0.03)) return [];
     const fit = book?.fit(a.t.id, b.t.id, len(b)), near = a.sub === b.sub ? 1 : nb(a.sub).includes(b.sub) ? 0.7 : a.fam === b.fam ? 0.5 : 0, level = a === L && hold ? Math.min(a.e, hold.e) : a.e, off = book?.misfit?.(a.t.id, b.t.id);   // off: how out of tune the two are, 0..1; null: unknown
-    return [{ b, apart: apart(a, b), v: 30 * (fit == null ? 0.5 : mid((fit - 0.62) / 0.3, 0, 1)) + 10 * (P.stick ?? 0.5) * near - (off == null ? 0 : 20 * (P.key ?? 0.5) * (off - 0.5)) - (hard ? 0 : Math.min(12, 6 * Math.max(0, Math.abs(b.e - level) - 1.5))) - (asked && Math.abs(b.t.bpm / bpm - 1) > 0.035 ? 40 : 0) - (a.t.beatless || b.t.beatless ? 0 : 100 * Math.abs(b.t.bpm / a.t.bpm - 1)) - (went.has(`${a.t.id}>${b.t.id}`) ? 10 : 0) }];
+    return [{ b, apart: apart(a, b), v: 30 * (fit == null ? 0.5 : mid((fit - 0.62) / 0.3, 0, 1)) + 10 * (P.stick ?? 0.5) * near - (off == null ? 0 : 30 * (P.key ?? 0.5) * (off - 0.5)) - (hard ? 0 : Math.min(12, 6 * Math.max(0, Math.abs(b.e - level) - 1.5))) - (a.t.beatless || b.t.beatless ? 0 : 100 * Math.abs(b.t.bpm / a.t.bpm - 1)) - (went.has(`${a.t.id}>${b.t.id}`) ? 10 : 0) }];
   });
   const rows = new Map(), ways = p => rows.get(p.a) ?? rows.set(p.a, follow(p.a, p.n ? own(p.a.t.bpm) : bpm)).get(p.a);
   // The records that may come after path p, best tier only. gap: how many plays ago a record must have been at least.
   // What the moment asks for comes before all of that: the way a HARDER or CALMER points, a calm record to close with (a loved one if there is one),
   // and while working nothing loud and no vocals. A real record that is too hard for now waits its turn with the generated ones, so the peak still has some.
   const soon = x => Math.abs(x.b.t.bpm / bpm - 1) <= 0.035, asks = closing ? [...['loved', 'real'].map(k => x => soon(x) && x.b[k] && x.b.at == null && Math.abs(x.b.e - 4) <= 2), x => soon(x) && Math.abs(x.b.e - 4) <= 1.5, x => Math.abs(x.b.e - 4) <= 2, x => x.b.e < 6.5]
-    : [...(hard > 0.5 ? [1.5, 0.5, -1.5].map(d => x => (x.b.e - base) * way >= d) : []), ...(working ? [x => !x.b.t.vocal && (push > 0 || x.b.e <= 7.5), x => !x.b.t.vocal] : [])];
+    : [...(hard > 0.5 ? [...(way > 0 ? [1.5, 1, 0.5] : [1.5, 1]).map(d => x => soon(x) && (x.b.e - base) * way >= d), ...[1.5, 0.5, -1.5].map(d => x => (x.b.e - base) * way >= d)] : []), ...(working ? [x => !x.b.t.vocal && (push > 0 || x.b.e <= 7.5), x => !x.b.t.vocal] : [])];
   const next = (p, gap) => {
     const free = ways(p).filter(x => x.b.ago + p.n >= gap && !p.path.includes(x.b)), calm = first(...asks.map(f => free.filter(f)), free), aim = target(start + (p.at - now) / 60000, p.at), tier = x => (x.b.at == null ? (x.b.t.own && x.b.like > -0.3 && x.b.e - aim <= 2 && aim - x.b.e <= SOFT ? 0 : 1) : p.at - x.b.at >= AGAIN ? 1 : 2), lists = l => [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [2, 1]].map(([d, n]) => l.filter(x => x.apart <= d && tier(x) === n));
     const olds = calm.filter(x => tier(x) === 2).sort((x, y) => x.b.at - y.b.at); return first(...lists(calm.filter(x => !x.b.art || !p.arts.includes(x.b.art))), ...lists(calm), olds.slice(0, Math.ceil(olds.length / 3)));
@@ -381,6 +381,7 @@ export function nextRecord(s, rnd) {
   if (!pool.length) return null;
   pool = first(pool.filter(t => !artistOf(t) || !arts.includes(artistOf(t))), pool);
   if (working) pool = first(pool.filter(t => levelOf(t, book) <= 7.5), pool);
+  if (!contrast) { const fit = t => (book?.fit?.(lead.id, t.id, 16) ?? 0.6) >= 0.6; pool = first(pool.filter(t => fit(t) && !(book?.misfit?.(lead.id, t.id) > 0.35)), pool.filter(fit), pool); }
   return choose({ ...s.mind, bpm, recent, sticky: s.next?.id, persona: P, sub: lead.sub, energy: lead.energy,
     taste: t => (working ? 1.5 : 0.8) * taste.score(t) + (taste.song?.(t.id) > 0 ? 0.3 : 0), skipped: want.next?.skipped, energyTarget: 1.25 * push + Math.min(arc ?? lead.energy ?? 3, taste.cues.hold?.until > now ? (taste.cues.hold.e + 1) / 2 : 5), contrast }, pool, s.far, rnd);   // without an arc: a plateau at the playing record
 }
@@ -389,7 +390,7 @@ export function nextRecord(s, rnd) {
 // little chance. Never the one that opened the last set (last: its id): after a 2-hour set nearly the whole lane was played yesterday.
 export function warmStart(all, style, taste, played, rnd = Math.random, book = null, now = Date.now(), last = null, persona = null) {
   const crate = welcome(all, taste, c => lane(c, style, { played, now })), calm = t => levelOf(t, book) + (style === 'mix' ? (t.bpm - 120) / 6 : 0), other = l => first(l.filter(t => t.id !== last), l);
-  const open = other(first(crate.filter(t => !t.beatless && (style === 'mix' ? !hardest(t) : ['core', 'edge'].includes(roleOf(t, style)))), crate)).sort((a, b) => calm(a) - calm(b)), soft = open.filter(t => levelOf(t, book) <= 5), real = soft.filter(t => t.own);
+  const open = other(first(crate.filter(t => !t.beatless && (t.an?.bars ?? book?.track(t.id)?.bars ?? 999) >= 120 && (style === 'mix' ? !hardest(t) : ['core', 'edge'].includes(roleOf(t, style)))), crate)).sort((a, b) => calm(a) - calm(b)), soft = open.filter(t => levelOf(t, book) <= 5), real = soft.filter(t => t.own);
   const pool = first([...real.filter((t, i) => i < Math.max(5, Math.ceil(real.length / 2)) || taste.loved(t.id)), ...soft.filter(t => !t.own).slice(0, Math.max(0, 5 - real.length))], open.slice(0, 1)), mine = flavour(pool, PERSONA[persona]?.favor, book), lately = t => Math.max(0, 1 - (now - (played[t.id] ?? -Infinity)) / (3 * DAY));
   return pool.map((t, i, l) => [taste.score(t) + (taste.loved(t.id) ? 0.5 : 0) - 0.5 * lately(t) + 0.3 * mine(t) - 0.1 * i / l.length + 0.2 * rnd(), t]).reduce((a, b) => (b[0] > a[0] ? b : a))[1];
 }

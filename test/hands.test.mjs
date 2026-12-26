@@ -187,7 +187,7 @@ test('an hour by every persona: no move without a hand, none faster than a hand,
   for (const [persona, style] of Object.entries(HOME)) {
     const keys = [7, 19, 33, 48].map((min, i) => ({ min, key: ['RIGHT', 'SKIP', 'DOWN', 'UP'][i] })), r = await simulate({ persona, style, minutes: 60, seed: 4, keys }), n = {};
     human(persona, r.moves); assert.ok(r.mixes.length >= 12, `${persona}: ${r.mixes.length} mixes`);
-    for (const m of r.moves.filter(m => m.phase === 'fx' && !m.ride && !(m.to === 0 && /fader|play/.test(m.what)))) {   // (a teaser that is already heard when the key comes still has to go out)
+    for (const m of r.moves.filter(m => m.phase === 'fx' && !(m.to === 0 && /fader|play/.test(m.what)))) {   // (a teaser that is already heard when the key comes still has to go out)
       n[m.what] = (n[m.what] || 0) + 1; assert.ok(!keys.some(k => k.key !== 'UP' && m.at > k.min * 60 + 3 && m.at < k.min * 60 + 48), `${persona}: ${m.what} right after a key`); }
     console.log(`# ${persona.padEnd(11)} ${r.mixes.length} mixes, ${r.moves.length} moves, 0 without a hand, 0 too fast; decorative ${JSON.stringify(n)}`);
   }
@@ -236,11 +236,12 @@ test('a SKIP while a blend runs: the old record is gone within 1.8 s + 1 bar, 2 
 
 test('random keys all night: the floor never goes silent, no record runs past its end, two basses never play together, every key lands', async () => {
   for (const [persona, style, seed] of [['otto', 'mix', 12], ['kai', 'psy', 11], ['elio', 'trance', 11], ['dizzy', 'mix', 11], ['bodo', 'mix', 12]]) {
-    const rnd = lcg(seed * 97 + persona.length), keys = [], tag = `${persona} ${style}`; let eng, silent = 0, basses = 0;
+    const rnd = lcg(seed * 97 + persona.length), keys = [], tag = `${persona} ${style}`; let eng, silent = 0, basses = 0, dull = 0, low = 0;
     for (let min = .3; min < 59; min += .1 + 2 * rnd() ** 2) keys.push({ min, key: ['UP', 'RIGHT', 'DOWN', 'SKIP'][Math.floor(rnd() * 4)] });
     const pick = a => {
       if (!eng) { eng = a.eng; const { run } = eng; eng.run = h => {    // looks at the decks after every half second of the set
         run(h); const t = h - 1.2, d = eng.decks(t); if (t < 3) return; silent = d.some(x => x.playing && x.fader > .3) ? 0 : silent + .5; basses = eng.events.at(-1)?.type !== 'bridge' && d.every(x => x.playing && x.fader > .6 && x.eq[0] > -6) ? basses + .5 : 0;
+        const m = d.find(x => x.master); dull = !eng.mixing && m && (m.eq[1] < -0.5 || m.eq[2] < -0.5 || Math.abs(m.filter) > 0.05) ? dull + .5 : 0; low = !eng.mixing && m?.eq[0] < -3 ? low + .5 : 0; assert.ok(low <= 9, `${tag}: no bass at ${t}`); assert.ok(dull <= 4.5, `${tag}: alone at ${t} with a knob turned down: ${m?.eq}, ${m?.filter}`);
         assert.ok(silent < 1, `${tag}: silence at ${t}`); assert.ok(basses <= 1, `${tag}: two basses at ${t}`); assert.ok(!d.some(x => x.playing && x.fader > .3 && x.pos > x.dur), `${tag}: past the end at ${t}`); }; }
       if (a.key === 'UP') { const r = rnd(); if (r < .8) eng.request(r < .4 ? 'extend' : 'stay'); } return defaultPick(a);
     };

@@ -161,7 +161,12 @@ export function createChannel(ctx, dest) {
   let quietAt = 0;                                                       // when the echo line is silent again
   const buf = new Float32Array(512), ch = {
     input, trim: input.gain, fader: fader.gain, eqDb: [0, 0, 0], filterValue: 0,
-    eq(band, db, at = ctx.currentTime, ramp = 0.03) { ch.eqDb[band] = db; ease(bands[band].gain, dbGain(db), at, ramp); },
+    // from: a long turn from that many dB, its power in a straight line, so that a turn down on one deck and the same up on the other add up to a steady level.
+    eq(band, db, at = ctx.currentTime, ramp = 0.03, from = null) {
+      ch.eqDb[band] = db; const p = bands[band].gain, a = dbGain(from ?? 0) ** 2, b = dbGain(db) ** 2; if (from == null) return ease(p, dbGain(db), at, ramp);
+      p.setValueAtTime(Math.sqrt(a), at); for (let i = 1; i <= 16; i++) p.linearRampToValueAtTime(Math.sqrt(a + (b - a) * i / 16), at + ramp * i / 16);
+    },
+    hold(band, at) { const p = bands[band].gain; (p.cancelAndHoldAtTime || p.cancelScheduledValues).call(p, at); },
     filter(v, at = ctx.currentTime, ramp = 0.05) {                       // -1 low-pass (down to 70 Hz) .. 0 off .. +1 high-pass (up to 9 kHz)
       v = Math.max(-1, Math.min(1, v)); ch.filterValue = v;
       const a = Math.abs(v), res = BW + 7 * Math.min(1, a * 3);          // gentle resonance (+4 dB) fades in over the first third of the knob
