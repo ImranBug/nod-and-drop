@@ -539,7 +539,7 @@ let bpos = 0, lastDt = 1 / 60, camU = null, lookId = '', lookU = null;
 export function drawBooth(canvas, st) {
   const t0 = performance.now();
   if (canvas !== cvs || !g) { cvs = canvas; g = canvas.getContext('2d'); cacheKey = ''; }
-  if (!g) return;
+  const glc = glCanvas(); if (!g || glc === undefined) return;
   const W = st.W, H = st.H, dpr = st.dpr || 1, real = clamp(+st.dt || 0, 0, .1), dt = lastDt = Math.min(real, Math.max(1 / 30, lastDt * 1.25)), calm = !!st.calm;   // after a page stall the body goes on from where it was, instead of jumping the gap
   const deck = i => { const d = (st.decks && st.decks[i]) || {}; return {
     title: d.title || String(d.name || '').split(' · ')[0], genre: d.genre || String(d.name || '').split(' · ')[1] || '', key: d.key || '', bpm: +d.bpm || 0, rate: +d.rate || 1, pos: +d.pos || 0, dur: +d.dur || 0, peaks: d.peaks,
@@ -756,7 +756,7 @@ export function drawBooth(canvas, st) {
 
   // ---- draw ----
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.lineJoin = 'round';
-  const glc = glCanvas(), beatK = lights[0];
+  const beatK = lights[0];
   let rect = null;
   if (glc) {
     // the figure's screen rectangle and bounding sphere, from its parts (the body below the table top is hidden anyway)

@@ -6,7 +6,7 @@
 // Both render at full device resolution where the GPU keeps up, and in steps below it where it doesn't (the governor in
 // dj-visuals.js); dj-booth.js scales them up and draws the gear and the HUD over them, always at full resolution.
 
-import { governor } from '/dj-visuals.js';
+import { governor, pace } from '/dj-visuals.js';
 
 // The DJs, one row each: display name (label: how it is written, when that differs), home genre (a set style), dance, and
 // look. All of them are invented characters. hair: 0 bald, 1 short, 2 long, 3 long with a fringe, 4 long and wavy,
@@ -456,18 +456,15 @@ void main(){   // the figure is one ray a pixel: this smooths the steps where on
   o = k < lo || k > hi ? A : B;
 }`;
 
-let gl = null, cv = null, tried = false, back, fig, blit, fbo, tx = [], K = [1, 1];
-const gov = governor(2.5e6);                // calibration knob: figure pixels to start at
+let gl = null, cv = null, tried = false, soon = 0, par = null, back, fig, blit, fbo, tx = [], K = [1, 1];
+const gov = governor(2.5e6);                // calibration knob: the most figure pixels, where the browser can't time the GPU
 export const gpu = { ms: 0, scale: 1 };     // GPU ms a frame, where the browser can tell, and the render scale
 function program(fs) {
   const p = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('dj-booth-gl shader:', gl.getShaderInfoLog(s));
   }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error('dj-booth-gl link:', gl.getProgramInfoLog(p)); return null; }
-  return { p, loc: {} };
+  gl.linkProgram(p); return { p, loc: {} };
 }
 function set(pr, u) {
   for (const k in u) {
@@ -479,24 +476,27 @@ function set(pr, u) {
     else [, , gl.uniform2fv, gl.uniform3fv, gl.uniform4fv][v.length].call(gl, l, v);
   }
 }
-// the WebGL canvas, or null where WebGL2 is missing (dj-booth.js then draws everything in 2D)
+// The WebGL canvas, or null where WebGL2 is missing (dj-booth.js then draws everything in 2D). The shaders are built beside
+// the page, which can take a weak computer many seconds: until then undefined (draw nothing yet), and after 2 s null, at 10 pictures a second.
 export function glCanvas() {
-  if (tried) return gl ? cv : null;
+  if (tried) return !gl ? null : !soon || built() ? cv : gl && performance.now() - soon < 2000 ? undefined : null;
   tried = true; cv = document.createElement('canvas');
   gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!gl) return null;
-  cv.addEventListener('webglcontextlost', () => { gl = null; });   // and stay in 2D: retrying a shader that took the GPU down would take every tab's WebGL down again
-  back = program(BACK); fig = program(FIG); blit = program(BLIT);
-  if (!back || !fig || !blit) { gl = null; return null; }
-  fbo = gl.createFramebuffer(); tx = [gl.createTexture(), gl.createTexture()];
-  gov.init(gl);
-  return cv;
+  cv.addEventListener('webglcontextlost', () => { gl = null; pace.load = 0; pace.wait = false; });   // and stay in 2D: retrying a shader that took the GPU down would take every tab's WebGL down again
+  par = gl.getExtension('KHR_parallel_shader_compile'); back = program(BACK); fig = program(FIG); blit = program(BLIT);
+  soon = performance.now(); pace.wait = true; pace.load = 100; return glCanvas();
+}
+function built() {
+  const all = [back, fig, blit]; if (par && !all.every(x => gl.getProgramParameter(x.p, par.COMPLETION_STATUS_KHR))) return false;
+  soon = 0; pace.wait = false; pace.load = 0;
+  for (const { p } of all) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error('dj-booth-gl:', gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s))); gl = null; return false; }
+  fbo = gl.createFramebuffer(); tx = [gl.createTexture(), gl.createTexture()]; gov.init(gl); return true;
 }
 const scaled = r => { const x = Math.floor(r[0] * K[0]), y = Math.floor(r[1] * K[1]); return [x, y, Math.min(cv.width, Math.ceil((r[0] + r[2]) * K[0])) - x, Math.min(cv.height, Math.ceil((r[1] + r[3]) * K[1])) - y]; };   // a canvas rectangle, in rendered pixels
 // Backdrop, then the whole figure inside rect ([x, y, w, h] in canvas pixels, y down), into the WebGL canvas.
 export function drawScene(W, H, dpr, dt, cam, bu, fu, rect) {
-  if (!gl) return false;
-  const k = gpu.scale = gov.scale(dt, rect[2] * rect[3], dpr), rw = Math.round(W * k), rh = Math.round(H * k); gpu.ms = gov.gpu();
+  if (!gl) return false;  const k = gpu.scale = gov.scale(dt, rect[2] * rect[3], dpr), rw = Math.round(W * k), rh = Math.round(H * k); gpu.ms = gov.gpu();
   if (cv.width !== rw || cv.height !== rh) {
     cv.width = rw; cv.height = rh;
     for (const t of tx) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, rw, rh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);

@@ -339,10 +339,10 @@ function canvas(name) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const on = live() && !!eng.lead?.an;
-  pace.ms = !document.hasFocus() ? 66 : !on || working ? 32 : 12;          // at most 15, 30 or (on a 120 Hz screen) 60 pictures a second
-  if (now - lastFrame < pace.ms) return; if (!on) return waiting(now);
+  pace.ms = Math.max(pace.load, !document.hasFocus() ? 66 : !on || working ? 32 : 12);          // at most 15, 30 or (on a 120 Hz screen) 60 pictures a second
+  if (now - lastFrame < pace.ms || pace.busy?.()) return; if (!on) return waiting(now);
   const c = canvas(screen === 'booth' ? 'boothViz' : 'viz'), dpr = devicePixelRatio || 1, set = S; drawn++;
-  if (pausedAt) { const k = `${screen} ${avatar} ${c.width} ${c.height}`; lastFrame = now; if (still === k) return; still = k; } else still = '';   // paused: one still picture
+  if (pausedAt) { const k = `${screen} ${avatar} ${c.width} ${c.height}`; lastFrame = now; if (still === k && !pace.wait) return; still = k; } else still = '';   // paused: one still picture
   const at = audioNow(), dt = Math.min(0.1, (now - lastFrame) / 1000 || 0), lead = eng.lead, beat = eng.beat(at), w = eng.where(at), m = eng.mixing, P = pointNow(), nx = eng.next, decks = eng.decks(at), inc = m?.to.an && decks.find(d => d.title === m.to.title); lastFrame = now;
   eng.analyser.getByteFrequencyData(freq); const hz = ctx.sampleRate / eng.analyser.fftSize;
   for (const [k, a, b] of [['low', 30, 150], ['mid', 300, 2000], ['high', 5000, 12000]]) { let s = 0, n = 0; for (let i = Math.ceil(a / hz); i <= b / hz; i++) { s += freq[i]; n++; } const v = s / n / 255; bands[k] += (v - bands[k]) * (v > bands[k] ? 0.5 : 0.08); }
@@ -359,7 +359,7 @@ function frame(now) {
 // No music: the DJ in the booth, moving slowly. While a set loads this is the chosen view, so its shaders are built before the first beat.
 function waiting(now, force) {
   const anim = S && screen === 'anim', hide = !S && scrollY > innerHeight, c = canvas(anim ? 'viz' : 'boothViz'), k = `${anim} ${avatar} ${style} ${c.width} ${c.height}`;
-  if (!force && still === k && (calm || hide || !document.hasFocus() || (!S && now - touched > 60000))) return; still = k;   // nobody there for a minute: a still picture, until the next touch
+  if (!force && !pace.wait && still === k && (calm || hide || !document.hasFocus() || (!S && now - touched > 60000))) return; still = k;   // nobody there for a minute: a still picture, until the next touch
   const pos = calm ? 0 : now / 1000, dt = Math.min(0.1, (now - lastFrame) / 1000 || 0), beat = { pos, phase: pos % 1, bpm: 60, bar: Math.floor(pos / 4), barPhase: pos / 4 % 1 }, P = GENRES.Techno; lastFrame = now;
   (anim ? drawVisuals : drawBooth)(c, { W: c.width, H: c.height, dpr: devicePixelRatio || 1, dt, calm, beat, bands: { low: 0, mid: 0, high: 0 }, dj: avatar, spectrum: new Uint8Array(1024), section: 'groove', drop: false, build: 0, knobs: P, hue: 230,
     family: style === 'mix' ? 'house' : style, familyTo: null, mixing: null, track: { title: '', genre: '', key: '', bpm: 60, bar: 0, bars: 0 }, next: null, changed: false, press: null, decks: [], xfade: 0.5, moves: [] });

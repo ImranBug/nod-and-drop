@@ -404,38 +404,48 @@ void main(){
 let gl = null, g2 = null, tried = false, cvs = null, wp, cp, bp2, ap, world, glow, smooth, wedge, fw = 0, fh = 0, txTex, txCanvas, txKey = '', half = false;
 let T = 0, travel = 0, wave = null, peek = 0, txa = 0, mk = -1, bp = 0;
 // render scale (fraction of the screen's width and height), stepped so the buffer is reallocated only when it really changes
-const LV = [.3, .35, .4, .45, .5, .56, .63, .71, .8, .9, 1], BUDGET = 8;   // calibration knob: GPU ms a frame
+const LV = [.3, .35, .4, .45, .5, .56, .63, .71, .8, .9, 1], BUDGET = 8, START = 2.5e5;   // calibration knobs: GPU ms a frame, and the pixels to start at
 let from = null, wasMix = false, lastB = null, lastK = 0, hold = null, holdT = 0, mixAge = 0;
-export const pace = { ms: 12 };              // the page's shortest time between two pictures (dj.js)
+export const pace = { ms: 12, load: 0, busy: null, wait: false };   // the page's shortest time between two pictures (dj.js), the rest a weak card needs, whether two pictures are still being drawn, and whether a still one isn't final yet
 export const stats = { scale: 1, gpu: 0 };   // render scale, and GPU ms a frame where the browser can tell
 const flow = [0, 0, 0], bins = new Float32Array(64);
 
 // The render-size governor, for the worlds here and the booth's figure (dj-booth-gl.js): the scale of a frame's costly pass. It
-// starts at full resolution up to `big` pixels and moves in steps. Missed frames step it down, unless the GPU is idling. With the
-// timer extension, GPU time over BUDGET for 0.3 s steps it down too, but never below one rendered pixel per CSS pixel (Apple GPUs
-// clock down under a light load and then read slower than they are), and 2 s of headroom steps it up. Without the timer, 5 s of
-// smooth frames step it up, to `big` pixels. One query times the whole frame: on Metal a second one would count the first again.
+// starts small, so that a weak graphics card is never handed a frame it chokes on (that made a listener's whole browser lag), and
+// climbs to full resolution, or to `big` pixels, where the card has room. Missed frames step it down, unless the GPU is idling. With the
+// timer extension, GPU time over BUDGET for 0.3 s steps it down too: on a sharp screen to one rendered pixel per CSS pixel (Apple GPUs clock
+// down under a light load and then read slower than they are), and below that where it is far over. A card still over BUDGET at the smallest size
+// gets rests between pictures (pace.load), so that it is free more than half the time. (The 2D booth is no way out: drawn by the
+// processor it takes 150 ms a picture where this takes 25.) Without the timer it goes by smooth
+// and missed frames alone. One query times the whole frame: on Metal a second one would count the first again.
 export function governor(big) {
-  let gl, tq, qs = [], on = false, lvl = -1, cool = 0, upT = 0, over = 0, slow = 0, cost = 0;
-  const grow = d => (LV[lvl + d] / LV[lvl]) ** 2, step = d => { cost *= grow(d); lvl += d; cool = d < 0 ? .4 : 1; upT = over = slow = 0; };
+  let gl, tq, qs = [], fences = [], on = false, lvl = -1, cool = 0, upT = 0, over = 0, slow = 0, cost = 0, seen = 0, age = 0, slipped = false;
+  const grow = d => (LV[lvl + d] / LV[lvl]) ** 2, step = d => { if (d < 0) slipped = true; cost *= grow(d); lvl += d; cool = .4; upT = over = slow = seen = 0; };
+  const busy = () => { if (gl.isContextLost()) fences = []; while (fences.length && gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(fences.shift()); return fences.length > 1; };
   return {
-    init(g) { gl = g; tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); qs = []; on = false; lvl = -1; cost = 0; },
+    init(g) { gl = g; tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); qs = []; fences = []; on = slipped = false; lvl = -1; cost = seen = age = 0; },
     begin() { if (on = !!tq && qs.length < 4) { qs.push(gl.createQuery()); gl.beginQuery(tq.TIME_ELAPSED_EXT, qs.at(-1)); } },   // around all of a frame's passes
-    end() { if (on) gl.endQuery(tq.TIME_ELAPSED_EXT); },
+    end() { if (on) gl.endQuery(tq.TIME_ELAPSED_EXT); fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); pace.busy = busy; },
     gpu: () => cost,                                                              // GPU ms a frame, where the browser can tell
     scale(dt, px, dpr) {                                                          // for this frame, whose costly pass is px pixels at full size
+      pace.wait = (age += dt) < 3;                                                // a still picture is drawn again until the size has settled
       while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) {
         const q = qs.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q);
-        if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) cost += (ms - cost) * (ms < cost || !cost ? .2 : .01);   // its quiet moments: other work on the GPU only ever adds to a reading
+        if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) { seen++; cost += (ms - cost) * (ms < cost || !cost ? .2 : .01); }   // its quiet moments: other work on the GPU only ever adds to a reading
       }
-      if (lvl < 0) { lvl = 0; while (lvl < LV.length - 1 && px * LV[lvl + 1] ** 2 <= big) lvl++; }
-      const floor = LV.findIndex(v => v >= 1 / dpr - .01);
+      if (lvl < 0) { lvl = 0; while (lvl < LV.length - 1 && px * LV[lvl + 1] ** 2 <= Math.min(big, tq ? START : 2 * START)) lvl++; }
+      const floor = dpr < 1.2 ? 0 : LV.findIndex(v => v >= 1 / dpr - .01), hot = seen > 4 && cost > BUDGET * (dpr < 1.2 ? 1.5 : 2.2);
       slow += ((dt > Math.max(1 / 48, pace.ms * .0016)) - slow) * Math.min(1, dt * .8);   // the share of missed frames, against the pace the page asked for
       if ((cool -= dt) <= 0 && dt > 0) {
         over = cost > BUDGET ? over + dt : 0;
-        if (lvl > 0 && slow > .2 && (!tq || cost > BUDGET / 2) || lvl > floor && over > .3) step(-1);
-        else if (lvl < LV.length - 1 && (tq ? cost > 0 && cost * grow(1) < BUDGET * .85 : slow < .02 && px * LV[lvl + 1] ** 2 <= big)) { if ((upT += dt) > (tq ? 2 : 5)) step(1); }
-        else upT = 0;
+        if (lvl > 0 && (slow > .2 && (!tq || cost > BUDGET / 2) || hot)) { let d = -1; while (lvl + d > 0 && (tq ? cost * grow(d) > BUDGET : d > -3)) d--; step(d); }
+        else if (lvl > floor && over > .3) step(-1);
+        else if (lvl < LV.length - 1 && (tq ? seen > 4 && cost * grow(1) < BUDGET * .85 : slow < .02 && !pace.load && px * LV[lvl + 1] ** 2 <= big)) {
+          if ((upT += dt) > (slipped ? tq ? 2 : 5 : .4)) { let d = 1; while (tq && !slipped && lvl + d < LV.length - 1 && cost * grow(d + 1) < BUDGET * .6) d++; step(d); }
+        } else upT = 0;
+        if (lvl > 0) pace.load = 0;
+        else if (tq) { if (seen > 4) pace.load = cost > BUDGET ? Math.min(400, cost * 2.5) : 0; }
+        else if (slow > .2) { pace.load = pace.load ? 66 : 32; slow = 0; cool = 1; }   // ponytail: stays until the size is picked again; climb back if anyone misses it
       }
       return LV[lvl];
     },
@@ -476,7 +486,7 @@ function draw(pr, rt, w, h) {          // a full-screen pass of pr into rt (null
 function init(canvas) {
   tried = true; cvs = canvas; fw = 0; txKey = '';
   gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
-  if (!gl) return;
+  if (!gl) { pace.load = 0; return; }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
   canvas.addEventListener('webglcontextrestored', () => { tried = false; fw = 0; });
   half = !!gl.getExtension('EXT_color_buffer_float'); gov.init(gl);
