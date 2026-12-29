@@ -349,3 +349,8 @@ test('the closing record: the next one in is the last, plays 64 to 96 bars or to
 test('a key on the closing record brings its ending forward', async () => {
   const d = await decks(by('concrete'), by('warehouse-lights')); d.run(20); d.eng.last(); let t = 20; while (!d.eng.events.length || d.eng.mixing) d.run(t += 1); d.run(t += 4); const far = d.eng.where(t).mixIn; d.eng.request('cut'); d.run(t += 3); assert.ok(far > 50 && d.eng.where(t).mixIn < 12, `${far}, ${d.eng.where(t).mixIn}`);
 });
+
+test('both screens show the same place in the bar all through a mix, however long the silence before a record\'s first beat', async () => {
+  const d = await decks(by('concrete'), by('warehouse-lights'), { persona: 'otto' }); d.run(20); d.eng.request('blend'); d.run(60); const [e] = d.eng.events, place = x => (x.pos - x.first) * x.bpm / 60;
+  for (let t = e.at + 0.1; t < e.at + 20; t += 0.73) { const [a, b] = d.eng.decks(t).map(place), off = ((a - b) % 4 + 4) % 4; assert.ok(Math.min(off, 4 - off) < 0.02, `${off} beats apart`); }
+});

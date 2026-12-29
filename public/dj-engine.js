@@ -849,7 +849,7 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
         const v = w => valueAt(i, w, t), press = lastOf(i, 'load', t), shown = (log[i].load || []).findLast(m => m.at + 0.5 <= t), tr = shown?.track, an = tr?.an, p = lastOf(i, 'play', t), on = p?.to > 0, held = lastOf(i, 'cue', t), preview = !!held && t < held.at + held.dur, synced = lit(i, 'sync', t);
         const b = on ? beat : beatAt(p?.at ?? t), paused = p && !on && p.at > shown?.at && !(held?.at > p.at), own = tr === D.track && b >= D.start - 0.2, spb = 60 / (an?.bpm || 120);
         const pos = !an ? 0 : (on || paused) && (own || D.was != null) ? an.first + (b - offsetAt(D, b)) * spb : an.first + D.cueBar * 4 * spb * (tr === D.track) + (preview ? t - held.at : 0);
-        return { title: tr?.title || '', name: tr ? `${tr.title} · ${tr.genre}` : '', genre: tr?.genre || '', bpm: an?.bpm || 0, rate: an && (on || synced) ? bpm / an.bpm : v('tempo'), pos, dur: an?.dur || 0, peaks: an?.peaks || null,
+        return { title: tr?.title || '', name: tr ? `${tr.title} · ${tr.genre}` : '', genre: tr?.genre || '', bpm: an?.bpm || 0, rate: an && (on || synced) ? bpm / an.bpm : v('tempo'), pos, first: an?.first || 0, dur: an?.dur || 0, peaks: an?.peaks || null,
           playing: on, cue: lit(i, 'pfl', t), pfl: lit(i, 'pfl', t), sync: synced, master: i === L, pitch: v('tempo'), preview, loading: press && press !== shown ? (t - press.at) / 0.5 : 1, trim: v('trim'),
           fader: v('fader'), eq: [0, 1, 2].map(k => v(`eq${k}`)), filter: v('filter'), echo: v('echo'), level: D.ch.level() };
       });

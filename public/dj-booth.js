@@ -449,16 +449,17 @@ function crowdScreen(S, i, master) {
   const bpm = d.bpm || 125, spb = 60 / bpm, rate = d.rate || 1, left = Math.max(0, (d.dur || 0) - (d.pos || 0)), hasT = has && d.dur > 0 && d.peaks && d.peaks.length;
   txt(has ? (bpm * rate).toFixed(1) : '--.-', 414, 18, 29, has ? '#f2f4f8' : '#666b77', 'right', 700);
   txt(has ? `−${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}  BPM` : 'BPM', 414, 37, 13, '#a3aab9', 'right', 700);
-  // zoomed waveform with a beat grid, scrolling at the real rate
+  // zoomed waveform with a beat grid, scrolling at the real rate. The grid starts at the record's first downbeat, not at the start of its file
+  const at = (d.pos - d.first) / spb;
   const pk = t => d.peaks[clamp(Math.floor(t / d.dur * d.peaks.length), 0, d.peaks.length - 1)];
   g.fillStyle = '#0b0f16'; g.fillRect(5, 48, 410, 58);
   if (loading) { g.fillStyle = '#1b2230'; g.fillRect(60, 74, 300, 6); g.fillStyle = col; g.fillRect(60, 74, 300 * clamp(d.loading), 6); }
   if (hasT) for (let k = 0; k < 136; k++) {
-    const t = d.pos + (k - 68) / 136 * 8 * spb, bp = t / spb, hh = t < 0 || t > d.dur ? 0 : 27 * pk(t) * (.32 + .68 * Math.exp(-((bp % 1) + 1) % 1 * 5)) * (.85 + .15 * Math.sin(bp * 9.1)), x = 6 + k * 3;
+    const t = d.pos + (k - 68) / 136 * 8 * spb, bp = (t - d.first) / spb, hh = t < 0 || t > d.dur ? 0 : 27 * pk(t) * (.32 + .68 * Math.exp(-(((bp % 1) + 1) % 1) * 5)) * (.85 + .15 * Math.sin(bp * 9.1)), x = 6 + k * 3;
     g.fillStyle = k < 68 ? '#2a5a8a' : col; g.fillRect(x, 77 - hh, 2.4, hh * 2);
     g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x, 77 - hh * .35, 2.4, hh * .7);
   }
-  if (has) for (let k = Math.ceil((d.pos / spb) - 4); k <= (d.pos / spb) + 4; k++) { const x = 210 + (k - d.pos / spb) / 8 * 408; if (x > 6 && x < 414) { g.fillStyle = k % 4 ? 'rgba(255,255,255,.18)' : 'rgba(255,80,80,.6)'; g.fillRect(x, 48, k % 4 ? 1.2 : 2, 58); } }
+  if (has) for (let k = Math.ceil(at - 4); k <= at + 4; k++) { const x = 210 + (k - at) / 8 * 408; if (x > 6 && x < 414) { g.fillStyle = k % 4 ? 'rgba(255,255,255,.18)' : 'rgba(255,80,80,.6)'; g.fillRect(x, 48, k % 4 ? 1.2 : 2, 58); } }
   if (has) { g.fillStyle = '#ff3b3b'; g.fillRect(208.8, 46, 2.4, 62); }
   // the whole record, with the playhead
   if (hasT) {
@@ -542,7 +543,7 @@ export function drawBooth(canvas, st) {
   const glc = glCanvas(); if (!g || glc === undefined) return;
   const W = st.W, H = st.H, dpr = st.dpr || 1, real = clamp(+st.dt || 0, 0, .1), dt = lastDt = Math.min(real, Math.max(1 / 30, lastDt * 1.25)), calm = !!st.calm;   // after a page stall the body goes on from where it was, instead of jumping the gap
   const deck = i => { const d = (st.decks && st.decks[i]) || {}; return {
-    title: d.title || String(d.name || '').split(' · ')[0], genre: d.genre || String(d.name || '').split(' · ')[1] || '', key: d.key || '', bpm: +d.bpm || 0, rate: +d.rate || 1, pos: +d.pos || 0, dur: +d.dur || 0, peaks: d.peaks,
+    title: d.title || String(d.name || '').split(' · ')[0], genre: d.genre || String(d.name || '').split(' · ')[1] || '', key: d.key || '', bpm: +d.bpm || 0, rate: +d.rate || 1, pos: +d.pos || 0, first: +d.first || 0, dur: +d.dur || 0, peaks: d.peaks,
     playing: !!d.playing, cue: !!(d.pfl ?? d.cue), trim: +d.trim || 0, sync: !!d.sync, preview: !!d.preview, loading: d.loading ?? 1, master: d.master == null ? null : !!d.master, pitch: +d.pitch || +d.rate || 1, fader: clamp(+d.fader || 0), eq: [0, 1, 2].map(k => +(d.eq || [])[k] || 0), filter: clamp(+d.filter || 0, -1, 1), echo: clamp(+d.echo || 0), level: clamp(+d.level || 0) }; };
   const S = { ...st, decks: [deck(0), deck(1)], xfade: clamp(st.xfade == null ? .5 : +st.xfade), beat: { phase: 0, bpm: 125, pos: 0, ...st.beat }, bands: { low: 0, mid: 0, high: 0, ...st.bands },
     moves: (Array.isArray(st.moves) ? st.moves : []).filter(m => m && typeof m.at === 'number' && m.what), section: st.section || 'groove' };
