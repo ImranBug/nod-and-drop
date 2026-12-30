@@ -46,6 +46,7 @@
     <div id="options">
       <section aria-labelledby="optHead"><h2 id="optHead">How it plays</h2>
         <label class="row opt"><span>Keep it steady<small>Long, calm mixes while you work</small></span><input type="checkbox" role="switch" id="working"></label>
+        <label class="row opt"><span>Four decks<small>Loops and voices on decks 3 and 4</small></span><input type="checkbox" role="switch" id="four"></label>
         <label class="row opt"><span>Use my camera<small>The DJ sees you move, and your thumb up or down</small></span><input type="checkbox" role="switch" id="camWant"></label>
         <label class="row opt" id="camOffRow" hidden><span>Camera off while steady<small>It comes back when you turn steady off</small></span><input type="checkbox" role="switch" id="camOff" checked></label>
         <div class="row opt" id="hearRow"><span>Find your style<small>Hear 15 seconds of each</small></span><button id="setupBtn">Hear the styles</button></div>
@@ -64,6 +65,7 @@
       <p id="who"></p>
       <p id="track" role="status"></p>
       <p id="next" hidden><span id="nextSays"></span> <b id="nextWhat"></b> <span id="nextWhen"></span></p>
+      <p id="layersSays" hidden></p>
     </div>
     <span id="workChip" hidden title="Long, calm mixes at one level. Any key turns it off for a minute.">Steady</span>
     <span id="cam" hidden><i></i>Camera on</span>

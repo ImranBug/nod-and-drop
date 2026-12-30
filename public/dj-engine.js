@@ -823,6 +823,12 @@ export async function createDecks(ctx, { onBar = () => {}, onTrack = () => {}, o
     get closing() { return closing; }, get final() { return final; },   // final: the record playing, or coming in, is the last one
     keyed() { keyBeat = beatAt(now()); if (plan?.type === 'tease') cancel(m => m.phase !== 'fx'); else drop(m => m.phase !== 'fx'); },   // a key was pressed: no decorative move for 32 bars
     get wanted() { return want; },
+    // For decks 3 and 4 (dj-layers.js), which only read: where the lead's bars and the clock are, what is asked for, and the mix that is running or committed (Q: the master beat it starts on). out: the beat it is expected on.
+    get aux() {
+      const p = mix || (isMix(plan) ? plan : null);
+      return { input: master.input, clocks, timeAt, moves, want, final, stopped, next, lead: decks[lead], tb: M => tbar(lead, M), get out() { return p ? p.beat : outBeat(); },
+        mix: p && { Q: p.beat, L: p.L, kind: p.kind, short: !!p.short, to: decks[p.to], cue: p.cueBar ?? decks[p.to].cameIn } };
+    },
     // What the DJ is getting ready, from the commit (8 bars ahead) to the end of the mix: { kind, from, to (tracks), bars until it lands
     // (below 0 once it runs), L, next: { text, bars } | null }, e.g. next = { text: 'Bass swap', bars: 8 }. null: nothing committed.
     plan(t = now()) {

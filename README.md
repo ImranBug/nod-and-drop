@@ -29,6 +29,7 @@ To add your own, put audio files in `crate/`, named `Artist - Title (style).mp3`
 
 - `public/dj-engine.js`: two decks, beat matching, phrase-aligned mixes, EQ and effects on the Web Audio API
 - `public/dj-taste.js`: what it learns from you, and the choice of the next record
+- `public/dj-layers.js`: decks 3 and 4 (the "Four decks" switch): hat loops, melodies and a voice over the two records, cut by `layers.mjs` from this project's own records
 - `public/dj-booth.js`, `dj-booth-gl.js`, `dj-hands.js`: the DJ and the decks, drawn in WebGL, with hands that move the controls the mix is using
 - `public/dj-mine.js`: DJs you make, and your own songs, kept in your browser
 - `public/dj-camera.js`: optional camera control. Pictures are never saved or sent

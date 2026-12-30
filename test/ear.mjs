@@ -4,6 +4,7 @@
 //     (kind 'table': unasked, where the table of prepared mixes says, with the whole record before it; --calm: as in working mode)
 //   node test/ear.mjs selftest [outdir]        synthetic defects built from crate FLACs (Node only, free)
 //   RENDER_URL=... node test/ear.mjs meter     the live meter's offline acceptance: 10 ms spread, a clean pair, render-time cost
+//   node test/ear.mjs layers <outdir> <dir>:<n>,...   decks 3 and 4: Astra on blind pairs made by layers-ear.mjs (paid)
 //   node test/ear.mjs video <clip.mp4>         the one-off Astra video probe (≤ $0.15, dev budget)
 // Writes <outdir>/ear-report.json and sets process.exitCode = 1 on any failure. RENDER_URL must be a stub server, never 5310.
 // Paid calls: a fresh openLedger() before each one (the $30 cap and the dev budget, re-read), plus EAR_LINE (default $0.80: stream Q's
@@ -302,8 +303,20 @@ async function video(file) {
   finally { await fetch(`https://api.openai.com/v1/files/${up.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${key}` } }).catch(() => {}); }
 }
 
+// Decks 3 and 4: blind pairs from layers-ear.mjs, <dir>:<n>,... The key (listen.json) is read only after each answer.
+async function layers() {
+  const list = []; for (const p of argv[2].split(',')) {
+    const [dir, n] = p.split(':'), mp3 = ['a', 'b'].map(k => clip(path.join(dir, `${n}-${k}.wav`), 0, 24, path.join(out, `${path.basename(dir)}-${n}-${k}.mp3`)));
+    try {
+      const r = await astra('pair', [{ type: 'input_text', text: 'Clip A:' }, audio(mp3[0]), { type: 'input_text', text: 'Clip B:' }, audio(mp3[1])], 48, 'ear layers', { clip: path.basename(dir) + '-' + n }), k = JSON.parse(fs.readFileSync(path.join(dir, 'listen.json'))).find(x => x.n === +n), up = k.layers === 'a', d = r.read;
+      const e = { pair: p, move: k.move, clip: k.clip, spoiled: k.spoiled, with: up ? d.a_smoothness : d.b_smoothness, without: up ? d.b_smoothness : d.a_smoothness, better: d.better === 'same' ? 'same' : (d.better === 'A') === up ? 'layers' : 'two decks', heard: d.differences.map(x => `${(x.clip === 'A') === up ? 'layers' : 'two decks'} ${x.type} @${x.start_s}: ${x.heard}`), summary: d.summary, cost: r.cost };
+      list.push(e); console.log(JSON.stringify(e));
+    } catch (err) { console.log(p, err.message); if (/cap|LINE|Budget/.test(err.message)) break; }
+  } return list;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const run = { transitions, selftest, meter, video: () => video(path.resolve(argv[1])) }[mode];
+  const run = { transitions, selftest, meter, layers, video: () => video(path.resolve(argv[1])) }[mode];
   if (!run) { console.log('usage: node test/ear.mjs transitions|selftest|meter|video ...'); process.exit(2); }
   const res = await run(), list = Array.isArray(res) ? res : [res], fail = list.some(r => r.pass === false || r.accepted === false);
   if (mode !== 'video') { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'ear-report.json'), JSON.stringify({ mode, at: new Date().toISOString(), url: process.env.RENDER_URL || null, astra_cost: +runSpent.toFixed(4), pass: !fail, [mode]: list }, null, 1)); console.log(`${fail ? 'FAIL' : 'pass'}: ${list.filter(r => r.pass !== false).length}/${list.length}; report ${path.join(out, 'ear-report.json')}${runSpent ? `; Astra $${runSpent.toFixed(4)}` : ''}`); }

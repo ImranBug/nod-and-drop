@@ -13,6 +13,7 @@ const TAU = Math.PI * 2, DEG = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.
 const FONT = '"Familjen Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
 const HUE = { house: 28, minimal: 46, dub: 200, techno: 215, melodic: 268, acid: 88, trance: 190, psy: 292, darkpsy: 2 };
 const DECK = ['#3ab4ff', '#ff6aa8'];                     // deck 1 / deck 2 accent colours, as on the screens
+const UNIT = ['#5fd0b0', '#a98bff'];                     // deck 3 / deck 4, the small units for loops and voices (st.layers)
 // the 2D fallback's figure, from a DJ's look (skin is shadow / base / lit)
 const tone = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
 const char2D = L => ({ sh: L.body[0], waist: L.body[1] * .85, neck: L.body[2], head: L.head, skin: [tone(L.skin, .6), tone(L.skin, .82), L.skin], hair: L.hair ? L.hairC : tone(L.skin, .75),
@@ -37,6 +38,7 @@ const PV = v => P(v[0], v[1], v[2]);
 const CDJX = [-50, 50], CY = 7, MY = 8, STRIP = [-8, 8];
 const ROWZ = { trim: -26, eq2: -20.5, eq1: -15, eq0: -9.5, filter: -3.5, cue: 1.6 }, FADZ = [11.8, 4.8], XFZ = 14.2;
 const ECHO = [12.5, 10.5];                               // BEAT FX ON, next to channel 2's fader (B's GEAR: u 12.5, v 6)
+const UNITX = [-25, 25], UY = 6, PADX = [-6, -2, 2, 6], PADZ = 11.5, LEVX = 5.5, LEVZ = [7, -3];   // decks 3 and 4, between mixer and CDJs: four pads, a fader (B's GEAR: pad, level)
 const eqAngle = db => (db < 0 ? Math.max(db, -26) / 26 : Math.min(db, 6) / 6) * 135 * DEG;
 const trimAngle = db => (db >= 0 ? Math.min(db, 9) / 9 : Math.max(db, -24) / 24) * 135 * DEG;   // DJM trim: -inf..+9 dB, 0 at 12 o'clock
 const tempoRange = r => Math.abs(r - 1) > .1 ? .16 : .1;
@@ -61,12 +63,13 @@ const pv = {}, leanV = [0, 0, 0];
 // ---- physics of the hands and head (booth-motion 2.1 and 4.5) ----
 const mj = x => { x = clamp(x); return x * x * x * (10 - 15 * x + 6 * x * x); };   // minimum jerk (Flash & Hogan 1985), 0..1
 const GRASP = { knob: .15, fader: .1, press: .06, jog: .08, phones: .12 };            // s from arriving to holding
-const kindOf = w => /^(eq|filter|trim|browse|load)/.test(w) ? 'knob' : /fader|xf|tempo/.test(w) ? 'fader' : w === 'jog' ? 'jog' : w === 'phones' ? 'phones' : 'press';
+const kindOf = w => /^(eq|filter|trim|browse|load)/.test(w) ? 'knob' : /fader|level|xf|tempo/.test(w) ? 'fader' : w === 'jog' ? 'jog' : w === 'phones' ? 'phones' : 'press';
 // s: the shortest minimum-jerk reach along d (cm) from a hand already moving at v (cm/s) inside 2.2 m/s and 9 m/s2: its speed halfway, and its two peaks of acceleration
 const quickest = (d, v) => { let t = .15; while (t < 2 && (len(sub(mul(d, 1.875 / t), mul(v, .44))) > 220 || [.68, .33].some(k => 5.77 / t * len(sub(mul(d, 1 / t), mul(v, k))) > 900))) t += .01; return t; };
 const reach = (d, w, v) => Math.max(quickest(d, v), .08 + .1 * Math.log2(len(d) / w + 1));   // Fitts' law, urgent
 const HEADW = 250 * DEG;                                                             // the head's top speed, rad/s
 const TOUCH = { grip: [9.5, 2.4, -6.1], push: [17.5, 3.5, -.2], point: [17.5, 3.6, .2], cup: [11.6, 0, -1.9] };   // where each pose's fingertips are (the SDF hand's own curls); on a cup, the fingers' first bones
+const units = [0, 1].map(() => ({ lit: 0, pads: [0, 0, 0, 0], tail: 1, pos: 0, word: '' }));   // the lights of decks 3 and 4: they fade, never switch
 let jobs = [], seq = 0, turn = { id: null }, lastHead = [0, 57, -48];
 const trace = /[?&]debug\b/.test(location.search) ? (window.__booth = { trace: [], jobs: {} }) : null;   // ?debug: M1-M4 are measured on this
 // a critically damped spring with its acceleration capped at 10 m/s2 and its speed at 2.2 m/s: free hands stay inside M1 and M2
@@ -134,7 +137,7 @@ function button(x, z, y, r, lit, col, txt) {
 }
 
 // ---- the static parts (table, bodies, panels, slots, print) are cached and redrawn only on resize ----
-function staticLayer(W, H, hue) {
+function staticLayer(W, H, hue, four) {
   const c = cache || document.createElement('canvas'); c.width = W; c.height = H; cache = c;
   const keep = g; g = c.getContext('2d');
   // table: top, front face with an LED strip
@@ -164,11 +167,12 @@ function staticLayer(W, H, hue) {
     label('CUE', cx - 12.5, 6.7, CY + .02, 6); label('PLAY', cx - 12.5, 15.4, CY + .02, 6);
     label('IN    OUT', cx - 10.5, -9.6, CY + .02, 5.5); label('BROWSE', cx + 13.4, -15, CY + .02, 5.5);
   }
+  if (four) for (let i = 0; i < 2; i++) unitBody(i);
   // mixer body
   gr = g.createLinearGradient(0, P(0, MY, -30)[1], 0, P(0, MY, 16)[1]); gr.addColorStop(0, '#1d1f26'); gr.addColorStop(1, '#2a2c35');
   box(-15.5, 15.5, 0, MY, -31, 16.5, gr, '#121318');
   line(P(-15.5, MY, 16.5), P(15.5, MY, 16.5), '#454956', 1.2);
-  label('DJM · 2', 0, -29.4, MY, 7, '#6d7383', 'center', 700);
+  label(four ? 'DJM · 4' : 'DJM · 2', 0, -29.4, MY, 7, '#6d7383', 'center', 700);
   for (let i = 0; i < 2; i++) {
     const x = STRIP[i], lx = i ? 12.6 : -12.6;
     label(`CH ${i + 1}`, x, -29.4, MY, 7, DECK[i]);
@@ -183,6 +187,24 @@ function staticLayer(W, H, hue) {
   fill([P(-7, MY + .01, XFZ - .3), P(7, MY + .01, XFZ - .3), P(7, MY + .01, XFZ + .3), P(-7, MY + .01, XFZ + .3)], '#030304');
   label('A', -8.3, XFZ, MY, 6); label('B', 8.3, XFZ, MY, 6);
   g = keep; flip = false;
+}
+
+// deck 3 or 4 without its lights: a small sampler, the CDJs' depth, with its screen's stand at the room's side
+function unitBody(i) {
+  const cx = UNITX[i], y = UY + .02, col = UNIT[i];
+  fill([P(cx - 8.7, 0, -31), P(cx + 8.7, 0, -31), P(cx + 9, 0, 18), P(cx - 9, 0, 18)], 'rgba(0,0,0,.5)');
+  const gr = g.createLinearGradient(0, P(cx, UY, -30)[1], 0, P(cx, UY, 16)[1]); gr.addColorStop(0, '#22252d'); gr.addColorStop(1, '#30333d');
+  box(cx - 8.5, cx + 8.5, 0, UY, -30, 16, gr, '#121318', '#0d0e12');
+  line(P(cx - 8.5, UY, 16), P(cx + 8.5, UY, 16), col, 1.4);
+  fill([P(cx - 8.1, y, 9.2), P(cx + 8.1, y, 9.2), P(cx + 8.1, y, 13.8), P(cx - 8.1, y, 13.8)], '#0d0e12');
+  for (const x of PADX) box(cx + x - 1.7, cx + x + 1.7, UY, UY + .9, PADZ - 1.7, PADZ + 1.7, '#3a3e49', '#1b1d24');
+  const metal = g.createLinearGradient(0, P(cx, UY, -4)[1], 0, P(cx, UY, 7)[1]); metal.addColorStop(0, '#5b606d'); metal.addColorStop(.5, '#2a2d35'); metal.addColorStop(1, '#4d515d');
+  cyl(cx - 2.6, 1.6, UY, UY + .8, 5.2, '#0d0e12', metal, 24); fill(ring(cx - 2.6, UY + .82, 1.6, 4.6, 40), '#07080c', '#17191f', 1);
+  for (let k = 0; k < 4; k++) line(P(cx - 7, y, -13 - 1.7 * k), P(cx + 7, y, -13 - 1.7 * k), '#0b0c10', Math.max(1, .55 * P(cx, UY, -15)[2]));   // vents
+  for (const [x, z] of [[-7.6, -9.6], [7.6, -9.6], [-7.6, 15], [7.6, 15]]) fill(ring(cx + x, y, z, .32, 10), '#0b0c10', '#4b4f5b', .8);
+  const lx = cx + LEVX; fill([P(lx - .35, y, LEVZ[1] - .7), P(lx + .35, y, LEVZ[1] - .7), P(lx + .35, y, LEVZ[0] + .7), P(lx - .35, y, LEVZ[0] + .7)], '#040405');
+  for (let k = 0; k <= 5; k++) { const z = lerp(LEVZ[0], LEVZ[1], k / 5); line(P(lx + 1.7, y, z), P(lx + 2.4, y, z), '#5a5f6d', 1); }
+  label(`DECK ${i + 3}`, cx - 2.6, -7, y, 11, col, 'center', 700); label('LEVEL', lx, -5.6, y, 6);
 }
 
 // ---- room: dark club, LED wall and light beams behind the DJ, all reacting to the bass ----
@@ -405,6 +427,8 @@ let cupSide = 0, cups = [-1, 1].map(s => [[s * 8, 41, -45], nrm([s * .45, .55, .
 // the hand on the cup: the fingers' first bones across its outer face and their tips curled over the far rim; at the ear they point up and back, round the neck up and in
 const onCup = () => { const [c, a] = cups[cupSide], l = pose.lift, u = [lerp(cupSide ? -.6 : .6, 0, l), lerp(.8, .5, l), lerp(-.3, -.85, l)]; return [add(c, mul(a, 1.6)), nrm(sub(u, mul(a, dot(a, u)))), a]; };
 function control(S, m) {
+  if (m.deck > 1) { const n = m.deck & 1, x = UNITX[n];   // decks 3 and 4
+    return m.what === 'level' ? { tip: W3([x + LEVX, UY + 2.3, lerp(LEVZ[0], LEVZ[1], clamp(+S.layers?.[n]?.level || 0))]), dir: [0, -.45, .9], pose: 'push', w: 1.5 } : { tip: W3([x + PADX[0], UY + 1.8, PADZ]), dir: [0, -.6, .8], pose: 'point', press: true, w: 3 }; }
   const i = m.deck ? 1 : 0, d = S.decks[i], cx = CDJX[i], sx = STRIP[i], w = m.what;
   const knob = (x, z, ang, y = MY) => ({ tip: W3([x, y + 1.3, z]), dir: [-.08 * (i ? -1 : 1), -.36, .93], pose: 'grip', ang, w: 3.5 });   // the pinch meets the cap's side
   const btn = (x, z, y, w) => ({ tip: W3([x, y + 1.4, z]), dir: [0, -.6, .8], pose: 'point', press: true, w });                            // the fingertip's centre, .9 cm over the top
@@ -503,6 +527,34 @@ function drawCDJ(S, i, master) {
   crowdScreen(S, i, master);
 }
 
+// Deck 3 or 4, d: { playing, armed, level, pos, word } or null. The lit pad is the quarter of the clip now playing, the ring how far it has
+// come, the fader its true level; the screen says it again for the room. Every light takes 0.4 s to come or go, and the ring's old lap is wiped, not switched off.
+function drawUnit(S, i, dt) {
+  const d = S.layers[i] || {}, u = units[i], cx = UNITX[i], col = UNIT[i], step = dt / .4, to = (v, x) => v + clamp(x - v, -step, step), on = !!d.playing, pos = clamp(+d.pos || 0), level = clamp(+d.level || 0);
+  if (on) { if (u.lit > .5 && pos < u.pos - .5) u.tail = 0; u.pos = pos; u.word = d.word || ''; }
+  u.lit = to(u.lit, on ? 1 : 0); u.tail = Math.min(1, u.tail + dt / .6);
+  const lap = (at, w) => {                                // the ring: at(angle) gives its points; what is left of the last lap goes first
+    g.lineCap = 'butt'; g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = .26; polyline(at(0, 1)); if (u.lit < .01) return void (g.globalAlpha = 1);
+    g.globalAlpha = u.lit * (.45 + .55 * level); if (u.tail < 1) polyline(at(Math.max(u.tail, u.pos), 1)); polyline(at(0, Math.max(u.pos, .004))); g.globalAlpha = 1; };
+  PADX.forEach((x, k) => {
+    const a = u.pads[k] = to(u.pads[k], on && Math.min(3, Math.floor(pos * 4)) === k ? 1 : d.armed && k === 0 ? .55 : .2), y = UY + .92;
+    g.globalAlpha = a; fill([P(cx + x - 1.5, y, PADZ - 1.5), P(cx + x + 1.5, y, PADZ - 1.5), P(cx + x + 1.5, y, PADZ + 1.5), P(cx + x - 1.5, y, PADZ + 1.5)], col); g.globalAlpha = 1;
+  });
+  lap((a, b) => ring(cx - 2.6, UY + .84, 1.6, 3.8, 40, TAU * (a - .25), TAU * (b - .25)), .9 * P(cx, UY, 1.6)[2]);
+  const lx = cx + LEVX, fz = lerp(LEVZ[0], LEVZ[1], level);
+  box(lx - 1.4, lx + 1.4, UY, UY + 1.3, fz - .75, fz + .75, '#c9ccd5', '#777c88', '#9196a2'); line(P(lx - 1.3, UY + 1.31, fz), P(lx + 1.3, UY + 1.31, fz), '#24262d', 1.4);
+  // the screen in the row of the big ones, 11.6 cm wide, drawn in 116 x 140 units
+  const sx = i ? 22.3 : -22.3, q = (a, v) => P(sx - a, .4 + 13.4 * v, -35 + 5.2 * v), c = q(0, .5), r = q(5.8, .5), t = q(0, 1), b = q(0, 0), ax = (r[0] - c[0]) / 58, ay = (r[1] - c[1]) / 58, bx = (b[0] - t[0]) / 140, by = (b[1] - t[1]) / 140;
+  fill([q(-5.8, 1), q(5.8, 1), P(sx - 5.8, 13.8, -28.6), P(sx + 5.8, 13.8, -28.6)], '#23252d');
+  fill([q(-5.8, 1), q(5.8, 1), q(5.8, 0), q(-5.8, 0)], '#05070b', col + '66', 1.2);
+  const words = 2 * Math.hypot(r[0] - c[0], r[1] - c[1]) >= 36 * (S.dpr || 1), my = words ? 54 : 70, R = words ? 38 : 45;
+  g.setTransform(ax, ay, bx, by, c[0] - 58 * ax - 70 * bx, c[1] - 58 * ay - 70 * by);
+  lap((a, b) => { const o = [], n = Math.max(2, Math.ceil(48 * (b - a))); for (let k = 0; k <= n; k++) { const s = TAU * (a + (b - a) * k / n); o.push([58 + R * Math.sin(s), my - R * Math.cos(s)]); } return o; }, 9);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.globalAlpha = lerp(.6, 1, u.lit); g.font = `800 ${words ? 46 : 58}px ${FONT}`; g.fillText(String(i + 3), 58, my + 3);
+  if (words) { g.globalAlpha = u.lit > .5 ? 2 * u.lit - 1 : .55 - 1.1 * u.lit; g.fillStyle = u.lit > .5 ? '#f2f4f8' : '#a3aab9'; g.font = `700 ${u.lit > .5 ? 29 : 24}px ${FONT}`; g.fillText(u.lit > .5 ? u.word : 'Ready', 58, 119, 106); }
+  g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 function drawMixer(S) {
   for (let i = 0; i < 2; i++) {
     const d = S.decks[i], x = STRIP[i], arc = DECK[i];
@@ -575,8 +627,8 @@ export function drawBooth(canvas, st) {
   const q = [P(-67, 0, 16), P(67, 0, 16), P(0, 84, -50), P(0, 0, 21)], up = H > W;
   F = Math.min(W * (up ? 1.5 : .97) / (q[1][0] - q[0][0]), (up ? Math.max(H * .4, H - 380 * dpr) : avail * .97) / (q[3][1] - q[2][1]));
   OX = W / 2; OY = avail - F * q[3][1] - 4 * dpr; S._u = F / 900;
-  const key = `${W}x${H}x${F.toFixed(2)}`;
-  if (key !== cacheKey) { if (up) for (const [name, a, b] of [['--home', 28, 330], ['--set', 84, 150]]) canvas.style?.setProperty(name, `${Math.round((a + (H / dpr - b)) / 2 - (OY + F * (q[2][1] + q[3][1]) / 2) / dpr)}px`); rings.clear(); staticLayer(W, H, hue); cacheKey = key; camU = { CAM, FW, RT, UV: UP, PR: [F, OX, OY], CH: H }; }
+  const key = `${W}x${H}x${F.toFixed(2)}${S.layers ? 'x4' : ''}`;
+  if (key !== cacheKey) { if (up) for (const [name, a, b] of [['--home', 28, 330], ['--set', 84, 150]]) canvas.style?.setProperty(name, `${Math.round((a + (H / dpr - b)) / 2 - (OY + F * (q[2][1] + q[3][1]) / 2) / dpr)}px`); rings.clear(); staticLayer(W, H, hue, !!S.layers); cacheKey = key; camU = { CAM, FW, RT, UV: UP, PR: [F, OX, OY], CH: H }; }
 
   // ---- personality: the dance follows the genre (blended across a mix) with the DJ's own flavour; face and free hands follow the moment ----
   const own = STYLES[D.dance || STYLE_OF[famA]] || STYLES.tight;
@@ -688,8 +740,8 @@ export function drawBooth(canvas, st) {
     if (name === 'psy') { const a = pos * Math.PI / 2 * (i ? 1 : -1); return [[sd * 11 + 4 * Math.cos(a), 27 + 4 * Math.sin(a) + bob, -30], [0, .2, 1], 'fist', [0, 1, .2]]; }
     if (name === 'play') { const up = Math.max(0, Math.sin(pos * Math.PI / 2 + i * Math.PI)); return [[sh[0] + sd * (10 - 4 * up), sh[1] + 4 + 20 * up + 3 * hit, sh[2] + 8], [sd * .15, lerp(.2, 1, up), lerp(.9, .15, up)], 'point', [0, lerp(1, 0, up), lerp(0, -1, up)]]; }
     if (name === 'smooth' && (Math.floor(pos / 32) + i) % 2) return [[sh[0] + sd * 4 + swayX, 26 + 3 * Math.sin(slow * Math.PI + i), -32], [sd * .3, -.2, 1], 'flat', [0, 1, 0]];
-    if (name === 'smooth') return [[sd * 24 + swayX * .5, -9, -45], [0, -1, .15], 'flat', [sd, 0, 0]];
-    return [[sd * 23, .6 + .4 * bob, -36], [-sd * .2, -.3, .9], 'flat', [0, 1, 0]];                 // techno: hands planted by the gear, bouncing
+    if (name === 'smooth' || S.layers) return [[sd * 24 + swayX * .5, -9, -45], [0, -1, .15], 'flat', [sd, 0, 0]];
+    return [[sd * 23, .6 + .4 * bob, -36], [-sd * .2, -.3, .9], 'flat', [0, 1, 0]];                 // techno: hands planted by the gear, bouncing (where decks 3 and 4 stand, if they are there: then the arms hang)
   };
   const handDance = f => D.dance === 'play' && Math.floor(pos / 16) % 2 ? 'play' : STYLE_OF[f];   // the playful DJ breaks out on every other 16 beats
   const freePose = (h, i, sh) => {                       // where a free hand wants to be; the poses were set for the wrist of an 8.5 cm hand
@@ -707,7 +759,7 @@ export function drawBooth(canvas, st) {
     else {
       const A = dance(handDance(famA), h, i, sh), B = dance(handDance(famB), h, i, sh);
       tip = A[0].map((v, j) => lerp(v, B[0][j], mk)); dir = A[1].map((v, j) => lerp(v, B[1][j], mk)); hp2 = mk < .5 ? A[2] : B[2]; back = mk < .5 ? A[3] : B[3];
-      if (calm) tip = A[0].map((v, j) => lerp(v, [sd * 23, .6, -36][j], .6));
+      if (calm) tip = A[0].map((v, j) => lerp(v, [sd * 23, S.layers ? -9 : .6, -36][j], .6));
     }
     dir = nrm(dir); if (hp2 !== 'cup') tip = add(tip, mul(dir, HAND - 8.5));
     return [tip, dir, hp2, back];
@@ -804,9 +856,9 @@ export function drawBooth(canvas, st) {
   pose.pitch = basePitch;
   g.drawImage(cache, 0, 0);
   const known = S.decks.some(d => d.master != null), lead = known ? (S.decks[1].master ? 1 : 0) : (S.decks[1].fader * S.decks[1].level > S.decks[0].fader * S.decks[0].level) ? 1 : 0;
-  flip = true; drawCDJ(S, 0, lead === 0); drawCDJ(S, 1, lead === 1); drawMixer(S); flip = false;
+  flip = true; if (S.layers) for (const i of [0, 1]) drawUnit(S, i, dt); drawCDJ(S, 0, lead === 0); drawCDJ(S, 1, lead === 1); drawMixer(S); flip = false;
   for (const h of hands) if (!behind(h) && h.tip[1] < 16) {                              // soft contact shadow under a hand on the gear
-    const y = Math.abs(h.tip[0]) < 16 ? MY : CY, c = P(h.tip[0] - 1.2, y + .05, h.tip[2] - 2.5), k = clamp(1 - (h.tip[1] - y) / 10) * .45;
+    const ax = Math.abs(h.tip[0]), y = ax < 16 ? MY : S.layers && ax < 34 ? UY : CY, c = P(h.tip[0] - 1.2, y + .05, h.tip[2] - 2.5), k = clamp(1 - (h.tip[1] - y) / 10) * .45;
     g.save(); g.translate(c[0], c[1]); g.scale(1, .45); glow(0, 0, 6 * c[2], `rgba(0,0,0,${k.toFixed(3)})`); g.restore();
   }
   if (glc) drawArms(g, rect);

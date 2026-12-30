@@ -7,12 +7,18 @@ const ROOT = import.meta.dirname, OUT = path.join(ROOT, 'site'), run = promisify
   MAIL = /^FEEDBACK_TO=(\S+@\S+)$/m.exec(fs.existsSync(path.join(ROOT, 'site.env')) ? fs.readFileSync(path.join(ROOT, 'site.env'), 'utf8') : '')?.[1];   // your own address, for the feedback button; without it there is none
 export const mayShare = credit => !credit || (/^CC BY(?!.*ND)/.test(credit.licence ?? '') && /^https:/.test(credit.page ?? ''));   // no credit in the sidecar: generated for this project
 export const licenceUrl = text => { const [, kind, v, land] = /^CC (BY(?:-NC)?(?:-SA)?) ([\d.]+)(?: ([A-Z]{2}))?$/.exec(text); return `https://creativecommons.org/licenses/${kind.toLowerCase()}/${v}/${land ? land.toLowerCase() + '/' : ''}`; };
+// Decks 3 and 4: a clip travels only if the record it is cut from may, and only what dj-layers.json names; ids: the records that may be shared
+export function checkClips(clips, files, ids) {
+  for (const [id, c] of Object.entries(clips)) { if (!ids.has(c.from)) throw new Error(`the clip ${id} is cut from ${c.from}, which may not be shared`); if (!files.includes(c.file)) throw new Error(`the clip ${id} has no file ${c.file}`); }
+  const named = new Set(Object.values(clips).map(c => c.file)); for (const f of files) if (!named.has(f)) throw new Error(`${f} is not in dj-layers.json, so nobody knows where it is from`);
+}
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`dj.html changed: ${a}`); return s.replace(a, () => b); };
 
 async function build() {
   const crate = crateList().map(t => ({ ...t, side: fs.existsSync(path.join(CRATE_DIR, `${t.id}.json`)) ? read(`crate/${t.id}.json`) : null }));
   for (const t of crate) if (!t.side || (t.own && !t.side.credit)) t.no = true;                // a file nobody described stays at home
   const go = crate.filter(t => !t.no && mayShare(t.side.credit)), ids = new Set(go.map(t => t.id));
+  const layers = read('public/dj-layers.json'), loops = path.join(ROOT, 'public/loops'); checkClips(layers.clips, (fs.existsSync(loops) ? fs.readdirSync(loops) : []).filter(f => f !== '.DS_Store').map(f => `loops/${f}`), ids);
   fs.mkdirSync(path.join(OUT, 'crate'), { recursive: true }); for (const f of fs.readdirSync(OUT)) if (!['crate', '.vercel'].includes(f)) fs.rmSync(path.join(OUT, f), { recursive: true });
   fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true, filter: f => !/dj-mixes\.json$|dj\.html$|\.DS_Store$/.test(f) });
   for (const s of read('public/samples/samples.json')) if (!ids.has(s.id)) throw new Error(`the sample ${s.key} is cut from ${s.id}, which may not be shared`);
@@ -28,6 +34,7 @@ async function build() {
   fs.writeFileSync(path.join(OUT, 'crate.json'), JSON.stringify(go.map(({ side, ...t }) => ({ ...t, url: `/crate/${names.get(t.id)}` }))));   // size and date stay the original's: dress() in dj-mixes.js knows a record by them
   const only = o => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k))), m = read('public/dj-mixes.json'), pairs = o => Object.fromEntries(Object.entries(only(o)).map(([k, v]) => [k, only(v)]));
   fs.writeFileSync(path.join(OUT, 'dj-mixes.json'), JSON.stringify({ ...m, mixes: pairs(m.mixes) })); const facts = read('public/dj-records.json'); fs.writeFileSync(path.join(OUT, 'dj-records.json'), JSON.stringify({ ...facts, records: only(facts.records) }));
+  fs.writeFileSync(path.join(OUT, 'dj-layers.json'), JSON.stringify({ ...layers, fits: only(layers.fits) }));
 
   const mp = path.join(ROOT, 'node_modules/@mediapipe/tasks-vision'); for (const f of ['LICENSE', 'vision_bundle.mjs', 'wasm/vision_wasm_module_internal.js', 'wasm/vision_wasm_module_internal.wasm']) { fs.mkdirSync(path.dirname(path.join(OUT, 'mediapipe', f)), { recursive: true }); fs.copyFileSync(path.join(mp, f), path.join(OUT, 'mediapipe', f)); }
 

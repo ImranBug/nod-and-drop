@@ -271,3 +271,21 @@ test('a hand stays on a control it will move again, and lets go for anything els
   assert.equal(staysOn(j, [j, J(0, 7), J(5, 1.8, 0)], 1, 1, 2), false, 'the other hand is about to come next to it');
   const k = J(0, 0, 1, { more: true }); assert.equal(staysOn(k, [k], 1, 4, 2), true, 'more to come, not planned yet'); assert.equal(staysOn(k, [k], 1, 7, 2), false, 'it never came');
 });
+
+test('decks 3 and 4: only the near hand works a unit, and never at the cost of a move on the two records', () => {
+  assert.deepEqual([spot(2, 'pad'), spot(3, 'pad'), spot(2, 'level'), spot(3, 'level')].map(p => p[0]), [-31, 19, -19.5, 30.5]);
+  const M = 240 / 125, one = m => planHands([m], { beat: .48, now: T - 20 })[0];
+  for (const deck of [2, 3]) for (const what of ['pad', 'level']) for (const phase of ['prep', 'ride', 'fx']) { const m = one(mv(deck, what, T, what === 'pad' ? .1 : 4 * M, phase)); assert.equal(m.hand, deck - 2, `${what}${deck + 1} ${phase}`); assert.ok(m.look < m.leave && m.leave < m.at); }
+  assert.equal(minDur('level', 0, 1), minDur('fader', 0, 1));
+  // a layer's moves around a whole committed blend: that mix keeps every hand and contact time it had, and nothing asks for one hand twice
+  for (const bpm of BPMS) {
+    const { at, bar, beat } = clock(bpm), main = planHands(blend(bpm, 32, 2), { beat }), layer = [mv(2, 'pad', at(-8), .1, 'prep'), mv(2, 'level', at(-8) + 1, 2 * bar, 'ride'), mv(3, 'pad', at(4), .1, 'prep'), mv(3, 'level', at(36), 4 * bar, 'ride')];
+    const all = planHands([...main, ...layer], { beat, slack: 8 }), was = new Map(main.map(m => [m.id, m])), mine = all.filter(m => m.deck > 1);
+    for (const m of all) if (was.has(m.id)) assert.deepEqual([m.hand, m.at], [was.get(m.id).hand, was.get(m.id).at], m.what);
+    assert.equal(mine.length, 4); for (const m of mine) assert.ok(m.hand === -1 || m.hand === m.deck - 2);
+    assert.ok(mine[0].hand === 0 && mine[1].hand === 0, 'before the mix the left hand is free for deck 3');
+    for (const h of [0, 1]) { const L = all.filter(m => m.hand === h).sort((p, q) => p.at - q.at); for (let i = 1; i < L.length; i++) assert.ok(L[i].leave >= ends(L[i - 1]) - 1e-9, `hand ${h}: ${L[i].what} before ${L[i - 1].what} is done`); }
+  }
+  // the near hand on a long fader ride: no hand for the unit, although the far one is free
+  assert.equal(planHands([{ ...mv(0, 'fader', T - 2, 30, 'mix'), hand: 0 }, mv(2, 'pad', T, .1, 'prep')], { beat: .48, slack: 8 }).find(m => m.what === 'pad').hand, -1);
+});

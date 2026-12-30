@@ -25,6 +25,7 @@ const SEG = 8, MIN20 = 20 * 60000;                                       // bars
 const STYLE = { psy: 'psytrance', techno: 'techno', house: 'house', melodic: 'melodic', trance: 'trance', mix: 'everything' };
 
 let ctx, eng, crate = [];
+let four = false, layers = null;                                         // this set has decks 3 and 4 (the switch on the start screen); what plays on them (dj-layers.js), once it is here
 // The set that is on: null on the start and end screens, else a new object per set. Its state goes loading -> playing -> closing (the last
 // record); pausedAt says that it is held. Every async step keeps the set it belongs to, and stops when that is no longer S.
 let S = null;
@@ -196,6 +197,13 @@ const safe = (set, f) => (...a) => { if (S !== set) return; try { f(...a); } cat
 // Silence is approval only from somebody who is there and uses the keys. With the page in the background, or a set with no key at all, it
 // said "likes it" about every record alike, so the profile just grew towards whatever the DJ had picked.
 const attentive = () => !awayAt && !autoWork && Object.values(taste.health().keys).some(Boolean);
+// Decks 3 and 4, when they are wanted: fetched while the first record loads, and in the set from the bar they are here. Without them it goes on with two.
+async function addLayers(set) {
+  const [m, json] = await Promise.all([import('/dj-layers.js'), file('/dj-layers.json')]).catch(e => { console.warn(e.message); return []; }); if (S !== set) return;
+  if (json) layers = m.createLayers(ctx, eng, json, { load: clip }); else { four = false; tell('Decks 3 and 4 could not be loaded. Playing with two.'); }
+}
+const clip = async c => { const r = await fetch(`/${c.file}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`not there (${r.status})`); return ctx.decodeAudioData(await r.arrayBuffer()); };
+const paintLayers = () => { const says = layers?.says(audioNow()), p = $('layersSays'); p.hidden = !says; if (says && p.textContent !== says) p.textContent = says; };
 function onBar(bar) {
   const w = eng.where();
   if (bar % SEG === 0) closeSegment(bar);
@@ -353,16 +361,16 @@ function frame(now) {
     mixing: m && { k: m.k, type: m.type, from: m.from.point, to: m.to.point, toName: m.to.title, an: m.to.an, bar: inc ? (inc.pos - m.to.an.first) * m.to.an.bpm / 240 : 0 },
     track: { title: lead.title, genre: lead.genre, key: '', bpm: lead.an.bpm, bar: w?.bar || 0, bars: lead.an.bars, energy: lead.an.energy, an: lead.an },
     next: nx && !m ? { genre: nx.genre, inBars: Math.round(w?.mixIn ?? 0) } : null,          // (no title: the line at the top left says it)
-    changed: set.changed, press: set.lastPress && { key: set.lastPress.key, age: (now - set.lastPress.at) / 1000 }, decks, xfade: eng.xfade, moves: eng.moves(at) };
+    changed: set.changed, press: set.lastPress && { key: set.lastPress.key, age: (now - set.lastPress.at) / 1000 }, decks, xfade: eng.xfade, moves: layers ? [...eng.moves(at), ...layers.moves(at)] : eng.moves(at), layers: four ? layers?.decks(at) ?? [null, null] : undefined };
   set.changed = false; (screen === 'booth' ? drawBooth : drawVisuals)(c, st);   // each view owns its canvas and context (2D or WebGL)
 }
 // No music: the DJ in the booth, moving slowly. While a set loads this is the chosen view, so its shaders are built before the first beat.
 function waiting(now, force) {
-  const anim = S && screen === 'anim', hide = !S && scrollY > innerHeight, c = canvas(anim ? 'viz' : 'boothViz'), k = `${anim} ${avatar} ${style} ${c.width} ${c.height}`;
+  const anim = S && screen === 'anim', hide = !S && scrollY > innerHeight, c = canvas(anim ? 'viz' : 'boothViz'), units = S ? four : $('four').checked, k = `${anim} ${avatar} ${style} ${units} ${c.width} ${c.height}`;
   if (!force && !pace.wait && still === k && (calm || hide || !document.hasFocus() || (!S && now - touched > 60000))) return; still = k;   // nobody there for a minute: a still picture, until the next touch
   const pos = calm ? 0 : now / 1000, dt = Math.min(0.1, (now - lastFrame) / 1000 || 0), beat = { pos, phase: pos % 1, bpm: 60, bar: Math.floor(pos / 4), barPhase: pos / 4 % 1 }, P = GENRES.Techno; lastFrame = now;
   (anim ? drawVisuals : drawBooth)(c, { W: c.width, H: c.height, dpr: devicePixelRatio || 1, dt, calm, beat, bands: { low: 0, mid: 0, high: 0 }, dj: avatar, spectrum: new Uint8Array(1024), section: 'groove', drop: false, build: 0, knobs: P, hue: 230,
-    family: style === 'mix' ? 'house' : style, familyTo: null, mixing: null, track: { title: '', genre: '', key: '', bpm: 60, bar: 0, bars: 0 }, next: null, changed: false, press: null, decks: [], xfade: 0.5, moves: [] });
+    family: style === 'mix' ? 'house' : style, familyTo: null, mixing: null, track: { title: '', genre: '', key: '', bpm: 60, bar: 0, bars: 0 }, next: null, changed: false, press: null, decks: [], xfade: 0.5, moves: [], layers: units ? [null, null] : undefined });
 }
 
 // ---------- the words over the picture ----------
@@ -381,7 +389,7 @@ function nowPlaying() {
 }
 setInterval(() => {                                                      // once a second
   if (!live() || !eng.lead?.an) return; const now = Date.now(); if (pausedAt) { lastTick = now; awayAt = 0; return; }   // paused time is not listening time
-  paintNext(); if (camera.live) camera.rhythms(eng.beat().bpm);
+  paintNext(); paintLayers(); if (camera.live) camera.rhythms(eng.beat().bpm);
   if ($('desk').open) {                                                  // how far apart the two decks' kicks land while both play. Nothing reacts to it.
     const q = eng.meter?.last, apart = q && eng.beat().bar - q.bar <= 2 ? q.spreadMs : null; $('meter').textContent = apart == null ? '' : `Beats apart in this mix: ${apart.toFixed(1)} ms`;
   }
@@ -425,15 +433,15 @@ async function start() {
   if (!ctx) { ctx = new AudioContext({ latencyHint: 'playback' }); ctx.onstatechange = () => { if (live() && !pausedAt && ctx.state === 'suspended') ctx.resume(); }; }   // stopped from outside: start again
   ctx.resume(); if (S) return;                                           // (resume: must happen inside the click)
   readChoices(); const set = S = newSet(), gone = () => S !== set; let e = null;
-  pausedAt = 0; audioT = 0; heldTs = -1; still = ''; working = autoWork = false; awayAt = 0; eng = null; camera.fresh(); $('workChip').hidden = $('next').hidden = true; $('said').textContent = ''; $('hyps').replaceChildren();
+  pausedAt = 0; audioT = 0; heldTs = -1; still = ''; working = autoWork = false; awayAt = 0; eng = null; camera.fresh(); four = $('four').checked; layers = null; $('workChip').hidden = $('next').hidden = $('layersSays').hidden = true; $('said').textContent = ''; $('hyps').replaceChildren();
   for (const i of document.querySelectorAll('#filter, .eq')) i.value = 0; $('lookBtn').hidden = djChar !== 'general'; $('lastBtn').disabled = false;
   document.activeElement?.blur(); view('set'); closePanel(); nowPlaying(); paintCam(''); note('Getting the first record', 'Cancel', cancel); bar(); document.querySelector('.keys').inert = true; wake();
   try {
     await Promise.race([booked, sleep(2000)]); await Promise.all([loadCrate(), sleep(30)]); if (gone()) return;   // (sleep: the words above are painted before the shaders are built)
     if (!crate.length) throw new Error('There are no records yet. Put music files in the crate folder.');
     waiting(performance.now(), true);
-    e = await createDecks(ctx, { persona: djChar, book, load, onBar: safe(set, onBar), onTrack: safe(set, onTrack), onEnd: safe(set, () => finish('finish', 0)) }); if (gone()) return e.stop();
-    eng = e; e.calm = working = $('working').checked; $('workChip').hidden = !working; e.montageOK = !working && style === 'mix';
+    e = await createDecks(ctx, { persona: djChar, book, load, onBar(bar, T) { safe(set, onBar)(bar); safe(set, () => layers?.bar(4 * bar, T))(); }, onTrack: safe(set, onTrack), onEnd: safe(set, () => finish('finish', 0)) }); if (gone()) return e.stop();
+    eng = e; e.calm = working = $('working').checked; $('workChip').hidden = !working; e.montageOK = !working && style === 'mix'; if (four) addLayers(set);
     for (let tries = 1; ; tries++) {
       const ok = fine(crate), first = warmStart(songsFirst(ok.length ? ok : crate, ownDJ(), new Set()), style, taste, playedAt, Math.random, book, Date.now(), localStorage.mtlOpen, djChar);
       note(['Getting the first record', el('small', first.title)], 'Cancel', cancel); bar();
@@ -461,7 +469,7 @@ function lastRecord() {
 // The set is over. how: 'finish', or 'tab' when the page closes; both go into the taste profile, written in this same tick.
 function finish(how, fade, after = showEnd) {
   const set = S; if (!set) return; if (set.state === 'loading') return cancel();
-  const held = pausedAt, w = eng.where(), bar = eng.beat().bar, m = eng.mixing; if (m?.k > 0.5) started(m.to); eng.stop(held ? 0 : fade); S = null; pausedAt = 0;
+  const held = pausedAt, w = eng.where(), bar = eng.beat().bar, m = eng.mixing; if (m?.k > 0.5) started(m.to); eng.stop(held ? 0 : fade); layers?.stop(); S = null; pausedAt = 0;
   taste.close({ id: eng.lead.id, t: eng.lead, bars_in: w?.bar ?? 0, bars_since_mix: bar - set.mixEnd, how });
   set.minutes = (Date.now() - set.startedAt - set.pausedMs - (held && performance.now() - held)) / 60000; paintPause(); camera.close(); saveBrain(); silence?.pause(); nowPlaying(); sendRest(set);
   if (how !== 'tab') after(set);
@@ -536,7 +544,7 @@ let coin = Math.random() < 0.5 ? 'woman' : 'man';                        // the 
 function readChoices() {
   djChar = chosen('dj') ?? 'general'; style = chosen('style') ?? 'mix'; const look = chosen('look'), pal = STAGE[djChar]?.pal;
   avatar = djChar !== 'general' ? djChar : DJS[look] ? look : coin; $('lookBtn').textContent = `Switch to a ${avatar === 'man' ? 'woman' : 'man'}`;
-  keep('djChar', djChar); keep('djStyle', style); keep('djLook', look); keep('working', $('working').checked ? '1' : ''); keep('camOff', $('camOff').checked ? '' : 'no');
+  keep('djChar', djChar); keep('djStyle', style); keep('djLook', look); keep('working', $('working').checked ? '1' : ''); keep('camOff', $('camOff').checked ? '' : 'no'); keep('four', $('four').checked ? '1' : '');
   $('heroName').textContent = DJS[avatar].name; $('editDJ').hidden = !ownDJ(); $('lookPick').hidden = djChar !== 'general'; $('camOffRow').hidden = !($('working').checked && $('camWant').checked); $('startSays').textContent = `Play ${STYLE[style]}`; document.body.style.setProperty('--accent', pal?.[0] ?? '#5fd0b0');
 }
 const pick = (name, value) => { const r = [...document.querySelectorAll(`input[name=${name}]`)].find(r => r.value === value); if (r) r.checked = true; };
@@ -565,7 +573,7 @@ makeTile.onclick = () => maker.open(); $('editDJ').onclick = () => maker.open(ow
 own.forEach(enlist); paintDJs();
 pick('style', localStorage.djStyle ?? readSetup()?.style); { const all = [...document.querySelectorAll('input[name=dj]')].map(r => r.value).filter(id => id !== localStorage.djChar), id = all[Math.floor(Math.random() * all.length)]; pick('dj', id); }   // each visit opens on another DJ, chosen by chance
 pick('look', localStorage.djLook);
-$('working').checked = localStorage.working ? localStorage.working === '1' : localStorage.working == null && !!readSetup()?.work; $('camOff').checked = localStorage.camOff !== 'no';
+$('working').checked = localStorage.working ? localStorage.working === '1' : localStorage.working == null && !!readSetup()?.work; $('camOff').checked = localStorage.camOff !== 'no'; $('four').checked = localStorage.four === '1';
 if (DJS[chosen('dj')]) pick('style', DJS[chosen('dj')].genre);
 $('djPick').onchange = () => { const d = DJS[chosen('dj')]; if (d) pick('style', d.genre); readChoices(); };                   // a chosen DJ plays their own style
 $('stylePick').onchange = () => { if (DJS[chosen('dj')] && DJS[chosen('dj')].genre !== chosen('style')) pick('dj', 'general'); readChoices(); };   // another style: the General DJ plays any
@@ -628,7 +636,7 @@ $('set').addEventListener('change', e => { if (!e.target.matches(':focus-visible
 const NAMED = { pauseBtn: 'Pause', moreBtn: 'More', viewBtn: 'Booth or animation', fullBtn: 'Full screen', camBtn: 'Camera button', lastBtn: 'One last record', stopBtn: 'Stop now', homeBtn: 'Back to the DJs', setupBtn: 'Hear the styles', editDJ: 'Edit a DJ', again: 'Play another set' };
 document.addEventListener('click', e => tally(NAMED[e.target.closest?.('button')?.id]), true);
 for (const [id, name] of [['taste', 'Your taste'], ['camPanel', 'Camera panel'], ['desk', 'DJ desk']]) $(id).addEventListener('toggle', () => { if ($(id).open) tally(name); });
-for (const [id, name] of [['working', 'Keep it steady'], ['camWant', 'Use my camera'], ['songFiles', 'Add songs']]) $(id).addEventListener('change', e => { if (e.target.type === 'file' || e.target.checked) tally(name); });
+for (const [id, name] of [['working', 'Keep it steady'], ['four', 'Four decks'], ['camWant', 'Use my camera'], ['songFiles', 'Add songs']]) $(id).addEventListener('change', e => { if (e.target.type === 'file' || e.target.checked) tally(name); });
 
 // ---------- the DJ desk: the same functions the DJ uses ----------
 const desk = (did, f) => { if (S?.state !== 'playing' || pausedAt) return tell(pausedAt ? 'Paused. Press Carry on first.' : 'This is the last record.'); f(); S.keyBar = eng.beat().bar; S.asked = did.did !== 'extend'; S.presses.push({ key: 'DESK', at: clock(), seg: S.seg, ...did }); paintNext(); };
@@ -644,7 +652,7 @@ addEventListener('storage', ({ key }) => {
   taste.load(stored('mtlTaste')); renderTaste($('tasteHome')); if ($('taste').open) renderTaste($('tasteBox'));
 });
 addEventListener('pagehide', () => finish('tab', 0)); addEventListener('pageshow', e => { if (e.persisted) homeAgain(); });
-if (/[?&]debug\b/.test(location.search)) window.__mtl = { taste, camera, get mind() { return S?.mind; }, get set() { return S; }, get eng() { return eng; }, get ctx() { return ctx; }, get crate() { return crate; }, get working() { return working; }, get drawn() { return drawn; }, get AI() { return !!S?.AI; } };   // ?debug: page state for headless checks
+if (/[?&]debug\b/.test(location.search)) window.__mtl = { taste, camera, get mind() { return S?.mind; }, get set() { return S; }, get eng() { return eng; }, get layers() { return layers; }, get ctx() { return ctx; }, get crate() { return crate; }, get working() { return working; }, get drawn() { return drawn; }, get AI() { return !!S?.AI; } };   // ?debug: page state for headless checks
 readChoices(); requestAnimationFrame(frame);
 initSetup({ taste, changed: () => renderTaste($('tasteHome')), choose(s) { if (chosen('dj') !== 'general') return null; pick('style', s); readChoices(); return STYLE[s]; } });
 homeAgain();
