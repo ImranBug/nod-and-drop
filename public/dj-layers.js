@@ -10,7 +10,7 @@ import { createPlayer } from './dj-sound.js'; import { planHands, ends } from '.
 
 const BAR = 4, PHRASE = 32, AHEAD = 1.2, JOIN = 0.005, TAIL = 0.03, KEEP = 4, NEAR = 0.035;   // beats, beats, s, s, s, clips kept decoded, how far the clock may be from a clip's tempo at the start (it is stopped at 4%)
 const FLOOR = -24, SHARE = { 3: 0.45, 4: 0.12 }, OPENING = 48 * BAR;             // dB a fade starts from; the most of a set each deck sounds; the set's first 48 bars are the records' own
-const REST = 3, MOMENTS = [3, 1500, 240];                                       // a clip stays away for 3 records; all four decks: three times in 25 min at most, 4 min apart
+const REST = 3, MOMENTS = [3, 1500, 200];                                       // a clip stays away for 3 records; all four decks: three times in 25 min at most, 200 s apart
 
 export function createLayers(ctx, eng, json, { load, rnd = Math.random } = {}) {
   const { clips = {}, fits = {} } = json?.v === 1 ? json : {}, own = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);

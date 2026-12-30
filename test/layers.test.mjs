@@ -141,7 +141,7 @@ test('20 sets read back: every rule of when, where and how often', async () => {
     }
     assert.equal(new Set(V.map(v => v.from)).size, V.length, `${tag}: decks 3 and 4 start together`);
     const L3 = V.filter(v => v.deck === 3); for (let i = 1; i < L3.length; i++) assert.ok(L3[i].from - end(L3[i - 1]) >= 64 || L3[i].why === L3[i - 1].why, `${tag}: a lift near glue`);
-    const four = V.filter(v => v.why === 'four'); four.forEach((v, i) => { assert.ok(!V.some(o => o.from > v.from && o.from < v.to + 128), `${tag}: no rest after all four decks`); if (i) assert.ok(timeAt(v.from) - timeAt(four[i - 1].from) >= 240); if (i > 2) assert.ok(timeAt(v.from) - timeAt(four[i - 3].from) >= 1500); });
+    const four = V.filter(v => v.why === 'four'); four.forEach((v, i) => { assert.ok(!V.some(o => o.from > v.from && o.from < v.to + 128), `${tag}: no rest after all four decks`); if (i) assert.ok(timeAt(v.from) - timeAt(four[i - 1].from) >= 200); if (i > 2) assert.ok(timeAt(v.from) - timeAt(four[i - 3].from) >= 1500); });
     for (const v of V) for (const o of V) if (o !== v && o.id === v.id && o.from < v.from) assert.ok(v.clip.kind !== 'voice' && v.n - o.n > 3, `${tag}: ${v.id} again after ${v.n - o.n}`);
     const mixes = S.eng.events.filter(e => e.to).map(e => V.some(v => v.why === 'glue' && near(timeAt(v.Q), e.at, 0.01))); assert.ok(!mixes.some((g, i) => g && mixes[i - 1] && mixes[i - 2]), `${tag}: glue three times running`);
     // The hands: each move of decks 3 and 4 has the near hand, and it is nobody else's meanwhile.
