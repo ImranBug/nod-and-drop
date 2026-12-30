@@ -544,7 +544,7 @@ let coin = Math.random() < 0.5 ? 'woman' : 'man';                        // the 
 function readChoices() {
   djChar = chosen('dj') ?? 'general'; style = chosen('style') ?? 'mix'; const look = chosen('look'), pal = STAGE[djChar]?.pal;
   avatar = djChar !== 'general' ? djChar : DJS[look] ? look : coin; $('lookBtn').textContent = `Switch to a ${avatar === 'man' ? 'woman' : 'man'}`;
-  keep('djChar', djChar); keep('djStyle', style); keep('djLook', look); keep('working', $('working').checked ? '1' : ''); keep('camOff', $('camOff').checked ? '' : 'no'); keep('four', $('four').checked ? '1' : '');
+  keep('djChar', djChar); keep('djStyle', style); keep('djLook', look); keep('working', $('working').checked ? '1' : ''); keep('camOff', $('camOff').checked ? '' : 'no'); keep('four', $('four').checked ? '' : 'no');
   $('heroName').textContent = DJS[avatar].name; $('editDJ').hidden = !ownDJ(); $('lookPick').hidden = djChar !== 'general'; $('camOffRow').hidden = !($('working').checked && $('camWant').checked); $('startSays').textContent = `Play ${STYLE[style]}`; document.body.style.setProperty('--accent', pal?.[0] ?? '#5fd0b0');
 }
 const pick = (name, value) => { const r = [...document.querySelectorAll(`input[name=${name}]`)].find(r => r.value === value); if (r) r.checked = true; };
@@ -573,7 +573,7 @@ makeTile.onclick = () => maker.open(); $('editDJ').onclick = () => maker.open(ow
 own.forEach(enlist); paintDJs();
 pick('style', localStorage.djStyle ?? readSetup()?.style); { const all = [...document.querySelectorAll('input[name=dj]')].map(r => r.value).filter(id => id !== localStorage.djChar), id = all[Math.floor(Math.random() * all.length)]; pick('dj', id); }   // each visit opens on another DJ, chosen by chance
 pick('look', localStorage.djLook);
-$('working').checked = localStorage.working ? localStorage.working === '1' : localStorage.working == null && !!readSetup()?.work; $('camOff').checked = localStorage.camOff !== 'no'; $('four').checked = localStorage.four === '1';
+$('working').checked = localStorage.working ? localStorage.working === '1' : localStorage.working == null && !!readSetup()?.work; $('camOff').checked = localStorage.camOff !== 'no'; $('four').checked = localStorage.four !== 'no';
 if (DJS[chosen('dj')]) pick('style', DJS[chosen('dj')].genre);
 $('djPick').onchange = () => { const d = DJS[chosen('dj')]; if (d) pick('style', d.genre); readChoices(); };                   // a chosen DJ plays their own style
 $('stylePick').onchange = () => { if (DJS[chosen('dj')] && DJS[chosen('dj')].genre !== chosen('style')) pick('dj', 'general'); readChoices(); };   // another style: the General DJ plays any
